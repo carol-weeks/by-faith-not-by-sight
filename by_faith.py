@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""By Faith, Not by Sight: an accessible frontier role-playing game for GTK3.
+
+Sara and James Michael the Second, both blind, fall in love in the 1800s, face
+outlaws with the grace of God, marry, and raise Tanya and little James.
+
+For blind and sighted players: every choice is a button and a number key, and
+everything is spoken by your screen reader or by the game's own voice.
+
+Copyright (C) 2026 carol. Licensed under the GNU AGPL version 3 or later.
+"""
+import json
+import os
+import re
+import sys
+
+import gi
+
+gi.require_version("Atk", "1.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Atk, Gdk, GLib, Gtk  # noqa: E402
+
+import app_voices  # noqa: E402
+import bf_art  # noqa: E402
+from bf_rules import Battle, Cave, DIFFICULTY, State  # noqa: E402
+from bf_sound import Sounds  # noqa: E402
+from bf_story import FOES, SCENES  # noqa: E402
+
+APP_NAME = "By Faith, Not by Sight"
+VERSION = "1.0.0"
+SLUG = "by-faith-not-by-sight"
+SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
+SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")
+READER = re.compile(rb"(^|/)\.?(orca|linda)(-wrapped)?$|/[a-z0-9]{32}-(linda|orca)-\d[^/]*/")
+DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size=18, contrast=False)
+
+HELP = """By Faith, Not by Sight is a story you play by making choices.
+
+Press a number key to make a choice, or use Tab and Enter. The game saves by itself after every scene.
+
+Keys:
+R: repeat this page.
+T: hear your health, grace, virtues and bag.
+J: read your journal, the story so far.
+P: describe the picture.
+M: turn the music on or off.
+Escape: stop speaking.
+F1 or H: this help.
+F2: settings, for the voice, sounds, text size and colors.
+Control S: save. Control N: go to the title page. Control Q: quit.
+
+Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
+
+Listen to learn what an outlaw will do next. If the outlaw will charge, guard. If the outlaw is having second thoughts, speak peace. Praying gives you grace, and grace lets you sing hymns that heal, or pray the great prayer, Amazing Grace.
+
+You can't lose the game. If Sara and James fall, they can always get up and try again.
+
+Your choices build faith, courage, wisdom and love. The one that grows the most decides which of the four endings you get."""
+
+
+def screen_reader_running():
+    """True when Linda or Orca is running."""
+    for pid in os.listdir("/proc") if os.path.isdir("/proc") else ():
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as f:
+                    args = f.read(4096).split(b"\0")[:5]
+            except OSError:
+                continue
+            if any(READER.search(a) for a in args):
+                return True
+    return False
+
+
+def write_file(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+class Game(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title=APP_NAME, default_width=900, default_height=780)
+        self.cfg = dict(DEFAULTS)
+        try:
+            with open(SETTINGS, encoding="utf-8") as f:
+                got = json.load(f)
+            self.cfg.update({k: got[k] for k in DEFAULTS if type(got.get(k)) is type(DEFAULTS[k])})
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.reader = screen_reader_running()
+        self.speech = None
+        self.sounds = Sounds()
+        self.state = None
+        self.battle = self.cave = None
+        self.page = None            # what is on the screen now
+        self.options = []
+        self.css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(outer)
+        self.picture = Gtk.DrawingArea(height_request=210)
+        self.picture.connect("draw", self.on_draw)
+        outer.pack_start(self.picture, False, False, 0)
+        self.art = "sunrise"
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        outer.pack_start(self.scroll, True, True, 0)
+        self.holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.scroll.add(self.holder)
+        self.holder.set_focus_vadjustment(self.scroll.get_vadjustment())
+        bar = Gtk.Box(spacing=6, margin=8)
+        for label, fn in (("_Repeat (R)", self.repeat), ("S_tatus (T)", self.show_status), ("_Journal (J)", self.show_journal),
+                          ("_Help (F1)", self.show_help), ("Settin_gs (F2)", self.show_settings)):
+            b = Gtk.Button(label=label, use_underline=True)
+            b.connect("clicked", lambda _b, f=fn: f())
+            b.connect("focus-in-event", self.on_focus)
+            bar.pack_start(b, True, True, 0)
+        outer.pack_end(bar, False, False, 0)
+        self.connect("key-press-event", self.on_key)
+        self.connect("destroy", lambda *a: (self.hush(), self.sounds.stop_all()))
+        self.apply_settings()
+        self.show_all()
+        self.title_page()
+
+    # ------------------------------------------------------------ speech
+    @property
+    def own_voice(self):
+        return self.cfg["voice"] == "on" or (self.cfg["voice"] == "auto" and not self.reader)
+
+    def hush(self):
+        if self.speech:
+            self.speech.terminate()
+            self.speech = None
+
+    def say(self, text):
+        self.hush()
+        if self.own_voice:
+            self.speech = app_voices.start(text, self.cfg["rate"])
+        else:
+            acc = self.get_accessible()
+            try:
+                acc.emit("announcement", text)
+            except TypeError:
+                pass
+
+    def on_focus(self, w, _e):
+        if self.own_voice and not self.building:
+            self.say(w.get_label().replace("_", "") + ", button")
+        return False
+
+    # ------------------------------------------------------------- pages
+    building = False
+
+    def show_page(self, title, text, options, art=None, sound=None, music=False, quiet=False):
+        """Show a page. options: [(label, function)]."""
+        if not quiet:
+            self.page = (title, text, options, art)
+        self.options = options
+        self.art = art or self.art
+        self.picture.queue_draw()
+        acc = self.picture.get_accessible()
+        acc.set_name("Picture: " + bf_art.ART[self.art][3])
+        choices = " ".join(f"{i}: {lab.rstrip('.')}." for i, (lab, _f) in enumerate(options, 1))
+        self.spoken = f"{title}. {text}\n\n{'Choices. ' + choices if len(options) > 1 else choices}"
+        self.building = True
+        # a new box each time, so a screen reader reads the new page when it gets the focus
+        for c in self.holder.get_children():
+            c.destroy()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18)
+        head = Gtk.Label(label=title, xalign=0, wrap=True)
+        head.get_style_context().add_class("heading")
+        head.get_accessible().set_role(Atk.Role.HEADING)
+        box.pack_start(head, False, False, 0)
+        story = Gtk.Label(label=text, xalign=0, wrap=True, selectable=True, can_focus=True)
+        story.set_max_width_chars(80)
+        story.get_style_context().add_class("story")
+        story.get_accessible().set_name(self.spoken)
+        box.pack_start(story, False, False, 0)
+        for i, (lab, fn) in enumerate(options, 1):
+            num = f"{i}. " if i <= 9 else ""
+            b = Gtk.Button()
+            lw = Gtk.Label(label=num + lab, xalign=0, wrap=True)
+            b.add(lw)
+            b.get_label = lambda t=num + lab: t
+            b.get_accessible().set_name(num + lab)
+            b.get_style_context().add_class("choice")
+            b.connect("clicked", lambda _b, k=i - 1: self.pick(k))
+            b.connect("focus-in-event", self.on_focus)
+            box.pack_start(b, False, False, 0)
+        self.holder.pack_start(box, True, True, 0)
+        box.show_all()
+        self.story = story
+        self.scroll.get_vadjustment().set_value(0)
+        story.grab_focus()
+        story.select_region(0, 0)
+        self.building = False
+        self.sounds.play(sound)
+        if music:
+            self.sounds.play_music()
+        if self.own_voice:
+            # let a sound effect be heard first
+            GLib.timeout_add(700 if sound else 50, self.speak_page, story)
+
+    def speak_page(self, story):
+        if story is self.story:
+            self.say(self.spoken)
+        return False
+
+    def pick(self, k):
+        if 0 <= k < len(self.options):
+            self.hush()
+            fn = self.options[k][1]
+            self.options = []        # one press, one choice
+            self.sounds.play("click")
+            fn()
+
+    def repeat(self):
+        if self.own_voice:
+            self.say(self.spoken)
+        else:
+            # leaving and coming back makes the screen reader read it all again
+            self.set_focus(None)
+            self.story.grab_focus()
+            self.story.select_region(0, 0)
+            self.say(self.spoken)
+
+    def back(self):
+        title, text, options, art = self.page
+        self.show_page(title, text, options, art)
+
+    def side_page(self, title, text):
+        self.show_page(title, text, [("Go back", self.back)], quiet=True)
+
+    # ------------------------------------------------------------- title
+    def title_page(self):
+        self.battle = self.cave = None
+        opts = []
+        if os.path.exists(SAVE):
+            opts.append(("Continue your story", self.load))
+        opts += [("Begin a new story", self.new_page), ("How to play", self.show_help),
+                 ("Settings", lambda: (self.back(), self.show_settings())), ("Quit", self.close)]
+        self.show_page(APP_NAME, "A story of love, faith and courage in the 1800s.\n\n"
+                       "Sara and James are both blind. Together they will face outlaws, find love, and walk by the grace of God.\n\n"
+                       "\"For we walk by faith, not by sight.\" Second Corinthians 5:7.", opts, "sunrise", music=True)
+
+    def new_page(self):
+        opts = [(lab, lambda k=k: self.new(k)) for k, (lab, _m) in DIFFICULTY.items()]
+        note = " Beginning a new story replaces your saved one." if os.path.exists(SAVE) else ""
+        self.show_page("A New Story", "How hard should the battles be?" + note, opts + [("Go back", self.title_page)])
+
+    def new(self, difficulty):
+        self.state = State(difficulty)
+        self.go()
+
+    def load(self):
+        try:
+            with open(SAVE, encoding="utf-8") as f:
+                self.state = State.loads(f.read())
+        except (OSError, ValueError, TypeError, KeyError):
+            # keep the damaged file, in case somebody can mend it
+            try:
+                os.replace(SAVE, SAVE + ".damaged")
+            except OSError:
+                pass
+            self.show_page("Your Saved Story", "I'm sorry, your saved story could not be opened.", [("Go to the title page", self.title_page)])
+            return
+        self.go("Welcome back.")
+
+    def save(self, loud=False):
+        if not self.state:
+            if loud:
+                self.say("There is no story to save yet.")
+            return
+        try:
+            write_file(SAVE, self.saved)
+            if loud:
+                self.say("Your story is saved.")
+        except OSError as e:
+            self.say(f"Your story could not be saved. {e.strerror}.")
+
+    # ------------------------------------------------------------- story
+    def go(self, before="", tries=0):
+        """Show the scene the story is at."""
+        s = self.state
+        sc = SCENES[s["node"]]
+        # the save is made before entering, so loading it enters the scene properly
+        self.saved = s.dumps()
+        self.save()
+        self.battle = self.cave = None
+        text = s.enter(s["node"])
+        if sc["kind"] == "battle":
+            self.start_battle(before, tries)
+        elif sc["kind"] == "cave":
+            self.cave = Cave(sc["steps"])
+            self.cave_page(before)
+        else:
+            opts = [(c["label"], lambda i=i: self.choose(i)) for i, c in s.choices()]
+            if sc.get("ending"):
+                opts = [("Go to the title page", self.title_page)]
+            self.show_page(sc["title"], (before + "\n\n" if before else "") + text, opts, sc["art"], sc["sound"], sc.get("music", False))
+
+    def choose(self, i):
+        self.go(self.state.choose(i))
+
+    # ------------------------------------------------------------ battle
+    def start_battle(self, before, tries):
+        self.before_battle = self.saved
+        self.tries = tries
+        sc = SCENES[self.state["node"]]
+        self.battle = Battle(self.state, sc["foe"], sc["party"], tries=tries)
+        f = FOES[sc["foe"]]
+        self.battle_page((before + "\n\n" if before else "") + f"{sc['text']} You face {f['name']}, {f['about']}", sc["sound"])
+
+    def battle_page(self, text, sound=None):
+        b = self.battle
+        sc = SCENES[self.state["node"]]
+        opts = [(lab, lambda a=a: self.act(a)) for a, lab in b.actions()]
+        self.show_page(f"{b.actor}'s turn", f"{text}\n\n{b.status()}\n\nWhat will {b.actor} do?", opts, sc["art"], sound)
+
+    def act(self, action):
+        b = self.battle
+        results = b.act(action)
+        delay = 0
+        for _t, snd in results:
+            if snd:
+                GLib.timeout_add(delay + 1, self.play_once, snd)
+                delay += 350
+        text = " ".join(t for t, _s in results)
+        if b.result in ("won", "peace"):
+            reward = b.finish()
+            self.state["node"] = SCENES[self.state["node"]]["win"]
+            self.saved = self.state.dumps()
+            self.save()
+            self.battle = None
+            self.show_page("Peace!" if b.result == "peace" else "Victory!", f"{text}\n\n{reward}", [("Go on", self.go)], sound="victory")
+        elif b.result == "lost":
+            self.battle = None
+            self.show_page("Fallen, but Not Forsaken", f"{text}\n\nSara and James are down. But \"My grace is sufficient for thee: for my strength is made perfect in weakness.\" "
+                           "They can rise and try again, and it will be a little easier.",
+                           [("Rise, and try again", self.retry), ("Go to the title page", self.title_page)], sound="pray")
+        else:
+            self.battle_page(text)
+
+    def play_once(self, snd):
+        self.sounds.play(snd)
+        return False
+
+    def retry(self):
+        self.state = State.loads(self.before_battle)
+        self.state.heal(999)
+        self.state.add_grace(99)
+        self.go("By the grace of God, you rise.", self.tries + 1)
+
+    # -------------------------------------------------------------- cave
+    def cave_page(self, before=""):
+        c = self.cave
+        self.show_page("The Maze in the Dark", (before + "\n\n" if before else "") + f"{c.text}\n\nTurns left to find: {c.left}. Which way?",
+                       [("Go left", lambda: self.cave_go("left")), ("Go straight ahead", lambda: self.cave_go("ahead")),
+                        ("Go right", lambda: self.cave_go("right"))], "mine", "water-" + c.way)
+
+    def cave_go(self, way):
+        ok = self.cave.go(way)
+        if not self.cave.left:
+            self.state["node"] = SCENES["cave"]["win"]
+            self.go("The water is at your feet. You have found the way!")
+        elif ok:
+            self.sounds.play("right")
+            self.cave_page("Yes! The water is louder here.")
+        else:
+            self.sounds.play("wrong")
+            for h in self.state["hp"]:
+                self.state["hp"][h] = max(1, self.state["hp"][h] - 1)
+            self.cave_page("Your cane finds a wall. You bump your elbows, and turn back.")
+
+    # -------------------------------------------------------- side pages
+    def show_status(self):
+        if not self.state:
+            self.side_page("Status", "Your story has not begun yet.")
+        else:
+            extra = self.battle.status() + "\n\n" if self.battle else ""
+            self.side_page("Status", extra + self.state.status())
+
+    def show_journal(self):
+        lines = self.state["journal"] if self.state else []
+        self.side_page("Your Journal", "\n".join(lines) or "Nothing has happened yet.")
+
+    def show_help(self):
+        self.side_page("How to Play", HELP)
+
+    # ---------------------------------------------------------- settings
+    def apply_settings(self):
+        c = self.cfg
+        self.sounds.on, self.sounds.music_on, self.sounds.volume = c["sounds"], c["music"], c["volume"] / 100
+        if not c["music"]:
+            self.sounds.stop_music()
+        size = max(10, min(48, c["size"]))
+        if c["contrast"]:
+            look = ("window, dialog, box, scrolledwindow, viewport { background: #000; } label, checkbutton { color: #ff0; } "
+                    "button { background: #000; color: #ff0; border: 2px solid #ff0; } button:focus, label:focus { outline: 4px solid #fff; } "
+                    "button:focus { background: #330; }")
+        else:
+            look = (".heading { color: #6b2d0f; } window { background: #fbf4e4; } .story { color: #241507; } .choice { background: #fffaf0; color: #241507; } "
+                    "button:focus, label:focus { outline: 3px solid #1a4fa0; } .choice:focus { background: #dbe8ff; }")
+        self.css.load_from_data(f"* {{ font-size: {size}px; text-shadow: none; }} .heading {{ font-size: {int(size * 1.5)}px; font-weight: bold; }} "
+                                f".choice {{ padding: 8px 12px; background-image: none; }} button {{ background-image: none; }} {look}".encode())
+
+    def save_settings(self):
+        self.apply_settings()
+        try:
+            write_file(SETTINGS, json.dumps(self.cfg))
+        except OSError:
+            pass
+
+    def show_settings(self):
+        self.hush()
+        d = Gtk.Dialog(title="Settings", transient_for=self, modal=True)
+        d.add_button("_Close", Gtk.ResponseType.CLOSE)
+        box = d.get_content_area()
+        box.set_spacing(10)
+        box.set_border_width(16)
+
+        def put(key, v):
+            self.cfg[key] = v
+            self.save_settings()
+
+        def row(text, w):
+            r = Gtk.Box(spacing=8)
+            lab = Gtk.Label(label=text, use_underline=True, xalign=0)
+            lab.set_mnemonic_widget(w)
+            r.pack_start(lab, True, True, 0)
+            r.pack_start(w, False, False, 0)
+            box.pack_start(r, False, False, 0)
+
+        combo = Gtk.ComboBoxText()
+        for k, t in (("auto", "Automatic: only when no screen reader is running"), ("on", "Always on"), ("off", "Always off")):
+            combo.append(k, t)
+        combo.set_active_id(self.cfg["voice"] if self.cfg["voice"] in ("auto", "on", "off") else "auto")
+        combo.connect("changed", lambda w: put("voice", w.get_active_id()))
+        row("The game's own _voice:", combo)
+        box.pack_start(app_voices.voice_row(before=self.hush, get_rate=lambda: self.cfg["rate"]), False, False, 0)
+        for key, text, lo, hi, step in (("rate", "Speaking s_peed:", 80, 400, 10), ("volume", "Sound v_olume:", 0, 100, 5), ("size", "Text si_ze:", 10, 48, 2)):
+            sp = Gtk.SpinButton.new_with_range(lo, hi, step)
+            sp.set_value(self.cfg[key])
+            sp.connect("value-changed", lambda w, k=key: put(k, w.get_value_as_int()))
+            row(text, sp)
+        for key, text in (("sounds", "Sound _effects"), ("music", "_Music"), ("contrast", "_High contrast, yellow on black")):
+            cb = Gtk.CheckButton(label=text, use_underline=True, active=self.cfg[key])
+            cb.connect("toggled", lambda w, k=key: put(k, w.get_active()))
+            box.pack_start(cb, False, False, 0)
+        if self.own_voice:
+            def speak(w, _e, name):
+                val = ""
+                if isinstance(w, Gtk.SpinButton):
+                    val = str(w.get_value_as_int())
+                elif w.get_ancestor(Gtk.ComboBox):
+                    val = w.get_ancestor(Gtk.ComboBox).get_active_text() or ""
+                elif isinstance(w, Gtk.CheckButton):
+                    val = "on" if w.get_active() else "off"
+                self.say(f"{name} {val}")
+                return False
+
+            def hook(w):
+                if isinstance(w, (Gtk.SpinButton, Gtk.Button)) and w.get_can_focus():
+                    acc = w.get_accessible()
+                    name = (w.get_label() or "").replace("_", "") if isinstance(w, Gtk.Button) else ""
+                    if not name:
+                        p = (w.get_ancestor(Gtk.ComboBox) or w).get_parent()
+                        while p and not isinstance(p, Gtk.Box):
+                            p = p.get_parent()
+                        labs = [c for c in (p.get_children() if p else []) if isinstance(c, Gtk.Label)]
+                        name = labs[0].get_text() if labs else (acc.get_name() or "list")
+                    w.connect("focus-in-event", speak, name)
+                if isinstance(w, Gtk.Container):
+                    w.forall(hook)
+            hook(d)
+        d.show_all()
+        d.run()
+        d.destroy()
+        self.hush()
+        self.back()
+
+    def toggle_music(self):
+        self.cfg["music"] = not self.cfg["music"]
+        self.save_settings()
+        if self.cfg["music"]:
+            self.sounds.play_music()
+        self.say("Music on." if self.cfg["music"] else "Music off.")
+
+    # ------------------------------------------------------------- input
+    def on_key(self, _w, e):
+        ctrl = e.state & Gdk.ModifierType.CONTROL_MASK
+        if e.state & (Gdk.ModifierType.MOD1_MASK | Gdk.ModifierType.SUPER_MASK):
+            return False
+        name = Gdk.keyval_name(e.keyval) or ""
+        key = name.lower()
+        if ctrl:
+            fn = {"s": lambda: self.save(True), "n": self.title_page, "q": self.close}.get(key)
+        elif key.replace("kp_", "") in "123456789" and key:
+            fn = lambda: self.pick(int(key.replace("kp_", "")) - 1)  # noqa: E731
+        else:
+            fn = {"r": self.repeat, "t": self.show_status, "j": self.show_journal, "h": self.show_help, "f1": self.show_help,
+                  "f2": self.show_settings, "m": self.toggle_music, "escape": self.hush,
+                  "p": lambda: self.say("Picture: " + bf_art.ART[self.art][3])}.get(key)
+        if fn:
+            fn()
+            return True
+        return False
+
+    def on_draw(self, w, cr):
+        bf_art.draw(cr, w.get_allocated_width(), w.get_allocated_height(), self.art)
+        return False
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="io.github.carol_weeks.ByFaithNotBySight")
+
+    def do_activate(self):
+        if self.get_active_window():
+            self.get_active_window().present()
+        else:
+            Game(self)
+
+
+def main():
+    if "--version" in sys.argv:
+        print(f"{APP_NAME} {VERSION}")
+        return
+    GLib.set_prgname(SLUG)
+    GLib.set_application_name(APP_NAME)
+    App().run()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=By Faith, Not by Sight
+GenericName=Frontier Role-Playing Game
+Comment=A story of love, faith and outlaws in the 1800s. Works with screen readers.
+Exec=by-faith-not-by-sight
+Icon=applications-games
+Terminal=false
+Categories=Game;RolePlaying;GTK;
+Keywords=rpg;story;faith;love;western;blind;accessible;
