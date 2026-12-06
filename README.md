@@ -50,6 +50,13 @@ nix-shell --run "python3 by_faith.py"
 python3 test_game.py     # plays the whole game 1,350 times to check it
 ```
 
+## Android
+
+The Android app is in `mobile/`. It is made to work with TalkBack, and reads aloud by itself when TalkBack is off.
+Download `ByFaithNotBySight.apk` from the Releases page, or build it with `cd mobile/android && nix-shell sdk.nix --run ./build.sh`.
+`make_mobile.py` makes its story, pictures and sounds from the desktop game. `node mobile/test_rules.js` tests its rules.
+Keep `mobile/android/release.keystore` and its password file safe. They are not in git, and updates must be signed with the same key.
+
 ## License
 
 Copyright (C) 2026 carol.

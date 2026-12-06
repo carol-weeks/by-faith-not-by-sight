@@ -223,8 +223,10 @@ class Battle:
     def actions(self):
         """[(id, words for the button)] for the person whose turn it is."""
         cane = "cane" if self.actor == "Sara" else "staff"
-        out = [("strike", f"Strike with the {cane}"),
-               ("listen", f"Listen, to learn what {self.name} will do"),
+        out = [("strike", f"Strike with the {cane}")]
+        if not self.heard:
+            out.append(("listen", f"Listen, to learn what {self.name} will do"))
+        out += [
                ("peace", "Speak peace, to calm anger"),
                ("guard", "Guard, to protect everyone"),
                ("pray", "Pray, to gain 3 grace")]
@@ -302,6 +304,8 @@ class Battle:
             self.result = "won"
         if self.result:
             return out
+        if action == "listen" and len(self.todo) == 1 and sum(s["hp"][h] > 0 for h in self.party) == 1:
+            return out      # fighting alone, you may listen and then still act
         self.todo.pop(0)
         if not self.todo:
             out += self.foe_turn()

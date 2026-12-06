@@ -28,7 +28,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")

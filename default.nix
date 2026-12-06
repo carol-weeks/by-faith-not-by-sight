@@ -2,7 +2,7 @@
 
 pkgs.python3Packages.buildPythonApplication {
   pname = "by-faith-not-by-sight";
-  version = "1.0.0";
+  version = "1.1.0";
   format = "other";
   src = ./.;
 

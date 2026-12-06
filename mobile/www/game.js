@@ -1,0 +1,210 @@
+// By Faith, Not by Sight for Android: the screens. Copyright (C) 2026 carol. GNU AGPL v3 or later.
+"use strict";
+const $ = id => document.getElementById(id), native = window.AppNative || null;
+const NAME = "By Faith, Not by Sight";
+const HELP = `By Faith, Not by Sight is a story you play by making choices.
+
+Each page has the story first, and then your choices as buttons. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
+
+The buttons at the bottom of every page repeat the page, tell you your status, open your journal, this help, and the settings. Your phone's Back button goes back.
+
+Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
+
+Listen to learn what an outlaw will do next. If the outlaw will charge, guard. If the outlaw is having second thoughts, speak peace. Praying gives you grace, and grace lets you sing hymns that heal, or pray the great prayer, Amazing Grace.
+
+You can't lose the game. If Sara and James fall, they can always get up and try again.
+
+Your choices build faith, courage, wisdom and love. The one that grows the most decides which of the four endings you get.`;
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+};
+const prefs = { speech: true, sound: true, music: true, vibrate: true, dark: false, size: 20, rate: 1 };
+try { const p = JSON.parse(store.get("prefs")) || {}; for (const k in prefs) if (typeof p[k] === typeof prefs[k]) prefs[k] = p[k]; } catch (e) { /* use the normal settings */ }
+
+// ---------------------------------------------------------------- speech
+const talkBack = () => !!(native && native.isScreenReaderOn());
+function speak(text) { if (native && prefs.speech && !talkBack()) native.speak(text, prefs.rate, true); }
+function hush() { if (native) native.stop(); }
+// a short message, without changing the page
+let flip = false;
+function tell(text) { flip = !flip; $("live").textContent = text + (flip ? " " : ""); speak(text); }
+
+// ---------------------------------------------------------------- sound
+let ac = null, music = null;
+const buffers = {};
+function audio() { if (!ac) ac = new AudioContext(); if (ac.state === "suspended" && !document.hidden) ac.resume(); return ac; }
+async function load(name) {
+  if (!buffers[name]) buffers[name] = fetch(`sounds/${name}.ogg`).then(r => r.arrayBuffer()).then(b => audio().decodeAudioData(b));
+  return buffers[name];
+}
+async function start(name, volume, wait = 0) {
+  try {
+    const buf = await load(name), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = buf; g.gain.value = volume; src.connect(g).connect(ac.destination); src.start(ac.currentTime + wait);
+    return src;
+  } catch (e) { delete buffers[name]; return null; }
+}
+function play(name, wait = 0) {
+  if (!name) return;
+  if (prefs.sound) start(name, .8, wait);
+  if (prefs.vibrate && navigator.vibrate && ["hit", "hurt", "wrong", "thunder"].includes(name)) navigator.vibrate(name === "hit" ? 40 : 120);
+}
+let musicTurn = 0;
+function stopMusic() { musicTurn++; if (music) { try { music.stop(); } catch (e) { /* already over */ } music = null; } }
+async function playMusic() {
+  stopMusic(); if (!prefs.music) return;
+  const turn = musicTurn, m = await start("grace", .25);
+  if (turn === musicTurn) music = m; else if (m) m.stop();
+}
+document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+
+// ---------------------------------------------------------------- pages
+let page = null, side = false, spoken = "", art = "sunrise", onBack = null;
+let state = null, battle = null, cave = null, saved = "", beforeBattle = "", tries = 0;
+function make(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function button(text, fn) { return make("button", { type: "button", textContent: text, onclick: fn }); }
+
+// options: [[words, function]]
+function show(p) {
+  if (!p.side) page = p;
+  side = !!p.side;
+  art = p.art || art;
+  const pic = $("picture");
+  pic.src = `pictures/${art}.png`; pic.alt = "Picture: " + STORY.PICTURES[art];
+  const n = p.options.length, words = `${p.title}. ${p.text}`;
+  spoken = words + "\n\n" + (n > 1 ? "Choices. " : "") + p.options.map(([t], i) => `${i + 1}: ${t.replace(/\.$/, "")}.`).join(" ");
+  const main = $("main"), old = [...main.children];
+  // TalkBack reads all of this when it gets the focus; swiping moves through the pieces
+  const story = make("div", { className: "story", tabIndex: -1 }, make("h1", { textContent: p.title }), ...p.text.split("\n\n").map(t => make("p", { textContent: t })));
+  story.setAttribute("role", "group");
+  story.setAttribute("aria-label", `${words} ${n > 1 ? n + " choices follow." : ""}`);
+  main.append(story, ...(p.extra || []));
+  let done = false;                          // one tap, one choice
+  const list = make("div", {});
+  for (const [t, fn] of p.options) list.append(button(t, () => { if (done) return; done = true; hush(); play("click"); fn(); }));
+  main.append(list);
+  // move the focus first and clear the old page after, or TalkBack loses its place
+  story.focus({ preventScroll: true });
+  for (const o of old) o.remove();
+  scrollTo(0, 0);
+  if (p.sound) play(p.sound);
+  if (p.music) playMusic();
+  const now = spoken;
+  setTimeout(() => { if (now === spoken) speak(spoken); }, p.sound ? 700 : 50);
+}
+function goBack() { show({ ...page, sound: null, music: false }); }
+function sidePage(title, text, extra) { hush(); show({ title, text, extra, side: true, options: [["Go back", goBack]] }); }
+function repeat() {
+  speak(spoken);
+  const s = $("main").querySelector(".story"); s.blur(); setTimeout(() => s.focus(), 100);
+  scrollTo(0, 0);
+}
+window.voiceReady = () => { if (page && page.title === NAME) speak(spoken); };
+window.appBack = () => {
+  hush();
+  if (side) goBack(); else if (page.title === NAME) { stopMusic(); return false; } else titlePage();
+  return true;
+};
+
+function titlePage() {
+  battle = cave = null;
+  const options = [];
+  if (store.get("save")) options.push(["Continue your story", loadGame]);
+  options.push(["Begin a new story", newPage], ["How to play", helpPage], ["Settings", settingsPage]);
+  show({ title: NAME, text: "A story of love, faith and courage in the 1800s.\n\nSara and James are both blind. Together they will face outlaws, find love, and walk by the grace of God.\n\n\"For we walk by faith, not by sight.\" Second Corinthians 5:7.", options, art: "sunrise", music: true });
+}
+function newPage() {
+  show({ title: "A New Story", text: "How hard should the battles be?" + (store.get("save") ? " Beginning a new story replaces your saved one." : ""),
+    options: [...Object.entries(STORY.DIFFICULTY).map(([k, [t]]) => [t, () => { state = new State(k); go(); }]), ["Go back", titlePage]] });
+}
+function loadGame() {
+  try { state = State.loads(store.get("save")); }
+  catch (e) {
+    store.set("save-damaged", store.get("save") || "");
+    try { localStorage.removeItem("save"); } catch (e2) { /* nothing to do */ }
+    show({ title: "Your Saved Story", text: "I'm sorry, your saved story could not be opened.", options: [["Go to the title page", titlePage]] });
+    return;
+  }
+  go("Welcome back.");
+}
+function save() { if (!store.set("save", saved)) tell("Your story could not be saved. The phone's storage may be full."); }
+const after = (before, text) => (before ? before + "\n\n" : "") + text;
+
+function go(before = "", newTries = 0) {
+  const sc = STORY.SCENES[state.node];
+  saved = state.dumps(); save();
+  battle = cave = null;
+  const text = state.enter();
+  if (sc.kind === "battle") {
+    beforeBattle = saved; tries = newTries;
+    battle = new Battle(state, sc.foe, sc.party, tries);
+    const f = STORY.FOES[sc.foe];
+    battlePage(after(before, `${sc.text} You face ${f.name}, ${f.about}`), sc.sound);
+  } else if (sc.kind === "cave") { cave = new Cave(sc.steps); cavePage(before); }
+  else show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music,
+    options: sc.ending ? [["Go to the title page", titlePage]] : state.choices().map(([i, c]) => [c.label, () => go(state.choose(i))]) });
+}
+function battlePage(text, sound) {
+  show({ title: `${battle.actor}'s turn`, text: `${text}\n\n${battle.status()}\n\nWhat will ${battle.actor} do?`, art: STORY.SCENES[state.node].art, sound,
+    options: battle.actions().map(([a, t]) => [t, () => act(a)]) });
+}
+function act(a) {
+  const results = battle.act(a), text = results.map(r => r[0]).join(" "), b = battle;
+  results.filter(r => r[1]).forEach((r, i) => play(r[1], i * .35));
+  if (b.result === "won" || b.result === "peace") {
+    const reward = b.finish();
+    state.node = STORY.SCENES[state.node].win; saved = state.dumps(); save(); battle = null;
+    show({ title: b.result === "peace" ? "Peace!" : "Victory!", text: `${text}\n\n${reward}`, options: [["Go on", () => go()]], sound: "victory" });
+  } else if (b.result === "lost") {
+    battle = null;
+    show({ title: "Fallen, but Not Forsaken", text: `${text}\n\nSara and James are down. But "My grace is sufficient for thee: for my strength is made perfect in weakness." They can rise and try again, and it will be a little easier.`,
+      options: [["Rise, and try again", () => { state = State.loads(beforeBattle); state.heal(999); state.addGrace(99); go("By the grace of God, you rise.", tries + 1); }], ["Go to the title page", titlePage]], sound: "pray" });
+  } else battlePage(text);
+}
+function cavePage(before) {
+  show({ title: "The Maze in the Dark", text: after(before, `${cave.text}\n\nTurns left to find: ${cave.left}. Which way?`), art: "mine", sound: "water-" + cave.way,
+    options: [["Go left", () => caveGo("left")], ["Go straight ahead", () => caveGo("ahead")], ["Go right", () => caveGo("right")]] });
+}
+function caveGo(way) {
+  const ok = cave.go(way);
+  if (!cave.left) { state.node = STORY.SCENES.cave.win; go("The water is at your feet. You have found the way!"); }
+  else if (ok) { play("right"); cavePage("Yes! The water is louder here."); }
+  else {
+    play("wrong");
+    for (const h in state.hp) state.hp[h] = Math.max(1, state.hp[h] - 1);
+    cavePage("Your cane finds a wall. You bump your elbows, and turn back.");
+  }
+}
+
+// ----------------------------------------------------------- side pages
+function statusPage() { sidePage("Status", state ? (battle ? battle.status() + "\n\n" : "") + state.status() : "Your story has not begun yet."); }
+function journalPage() { sidePage("Your Journal", state && state.journal.length ? state.journal.join("\n\n") : "Nothing has happened yet."); }
+function helpPage() { sidePage("How to Play", HELP); }
+function applyPrefs() {
+  document.body.classList.toggle("dark", prefs.dark);
+  document.body.style.fontSize = prefs.size + "px";
+  store.set("prefs", JSON.stringify(prefs));
+  if (!prefs.music) stopMusic();
+  if (!prefs.speech) hush();
+}
+function settingsPage() {
+  const extra = [];
+  for (const [k, t] of [["speech", "Read aloud when TalkBack is off"], ["sound", "Sound effects"], ["music", "Music"], ["vibrate", "Vibration"], ["dark", "High contrast, yellow on black"]]) {
+    const box = make("input", { type: "checkbox", checked: prefs[k], onchange: e => { prefs[k] = e.target.checked; applyPrefs(); if (k === "music" && prefs.music) playMusic(); speak(`${t}, ${prefs[k] ? "on" : "off"}`); } });
+    extra.push(make("label", { className: "check" }, box, " " + t));
+  }
+  for (const [k, t, opts] of [["size", "Text size", [["16", "Small"], ["20", "Normal"], ["26", "Large"], ["34", "Very large"]]],
+    ["rate", "Reading speed", [["0.75", "Slow"], ["1", "Normal"], ["1.5", "Fast"], ["2", "Very fast"]]]]) {
+    const sel = make("select", { onchange: e => { prefs[k] = Number(e.target.value); applyPrefs(); speak(`${t}, ${sel.selectedOptions[0].textContent}`); } }, ...opts.map(([v, n]) => make("option", { value: v, textContent: n })));
+    sel.value = String(prefs[k]);
+    extra.push(make("label", {}, t, sel));
+  }
+  sidePage("Settings", "Change these the way you like. They are saved right away.", extra);
+}
+for (const [t, fn] of [["Repeat", repeat], ["Status", statusPage], ["Journal", journalPage], ["How to play", helpPage], ["Settings", settingsPage]]) $("bar").append(button(t, fn));
+applyPrefs();
+titlePage();
+// when the app has just opened, TalkBack may not be ready to read the first page yet
+setTimeout(() => { if (talkBack() && page.title === NAME && !side) repeat(); }, 1500);
