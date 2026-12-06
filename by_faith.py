@@ -12,6 +12,7 @@ Copyright (C) 2026 carol. Licensed under the GNU AGPL version 3 or later.
 import json
 import os
 import re
+import socket
 import sys
 
 import gi
@@ -19,7 +20,7 @@ import gi
 gi.require_version("Atk", "1.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Atk, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Atk, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import app_voices  # noqa: E402
 import bf_art  # noqa: E402
@@ -28,7 +29,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")
@@ -37,7 +38,7 @@ DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size
 
 HELP = """By Faith, Not by Sight is a story you play by making choices.
 
-Press a number key to make a choice, or use Tab and Enter. The game saves by itself after every scene.
+Press a number key to make a choice. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
 
 Keys:
 R: repeat this page.
@@ -73,6 +74,34 @@ def screen_reader_running():
     return False
 
 
+def screen_reader_can_reach_us():
+    """False when the accessibility bus is broken, so a screen reader can't read this window."""
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        addr = bus.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", None, None,
+                             Gio.DBusCallFlags.NONE, 2000).unpack()[0]
+    except GLib.Error:
+        return False
+    m = re.match(r"unix:path=([^,;]+)", addr)
+    if not m:
+        return bool(addr)
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(2)
+        try:
+            s.connect(m.group(1))
+        except OSError:
+            return False
+    return True
+
+
+def label(widget, name, description=""):
+    """Tell screen readers what a control is called, and what it is for."""
+    acc = widget.get_accessible()
+    acc.set_name(name)
+    if description:
+        acc.set_description(description)
+
+
 def write_file(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w", encoding="utf-8") as f:
@@ -90,7 +119,7 @@ class Game(Gtk.ApplicationWindow):
             self.cfg.update({k: got[k] for k in DEFAULTS if type(got.get(k)) is type(DEFAULTS[k])})
         except (OSError, ValueError, AttributeError):
             pass
-        self.reader = screen_reader_running()
+        self.reader = screen_reader_running() and screen_reader_can_reach_us()
         self.speech = None
         self.sounds = Sounds()
         self.state = None
@@ -104,19 +133,31 @@ class Game(Gtk.ApplicationWindow):
         self.add(outer)
         self.picture = Gtk.DrawingArea(height_request=210)
         self.picture.connect("draw", self.on_draw)
+        self.picture.set_can_focus(True)
+        for sig in ("focus-in-event", "focus-out-event"):
+            self.picture.connect_after(sig, lambda w, _e: w.queue_draw())
+        self.picture.connect("focus-in-event", self.on_focus)
         outer.pack_start(self.picture, False, False, 0)
         self.art = "sunrise"
         self.described = None       # the picture described last
         self.picture.get_accessible().set_role(Atk.Role.IMAGE)
-        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, can_focus=False)
+        label(self.scroll, "Story page")
         outer.pack_start(self.scroll, True, True, 0)
         self.holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.scroll.add(self.holder)
         self.holder.set_focus_vadjustment(self.scroll.get_vadjustment())
         bar = Gtk.Box(spacing=6, margin=8)
-        for label, fn in (("_Repeat (R)", self.repeat), ("S_tatus (T)", self.show_status), ("_Journal (J)", self.show_journal),
-                          ("_Picture (P)", self.show_picture), ("_Help (F1)", self.show_help), ("Settin_gs (F2)", self.show_settings)):
-            b = Gtk.Button(label=label, use_underline=True)
+        label(bar, "Game tools")
+        bar.get_accessible().set_role(Atk.Role.TOOL_BAR)
+        for text, fn, name, key in (("_Repeat (R)", self.repeat, "Repeat this page", "R"),
+                                    ("S_tatus (T)", self.show_status, "Status: health, grace and bag", "T"),
+                                    ("_Journal (J)", self.show_journal, "Journal: the story so far", "J"),
+                                    ("_Picture (P)", self.show_picture, "Describe the picture", "P"),
+                                    ("_Help (F1)", self.show_help, "Help: how to play", "F1"),
+                                    ("Settin_gs (F2)", self.show_settings, "Settings: voice, sound and text size", "F2")):
+            b = Gtk.Button(label=text, use_underline=True)
+            label(b, name, f"Shortcut key: {key}")
             b.connect("clicked", lambda _b, f=fn: f())
             b.connect("focus-in-event", self.on_focus)
             bar.pack_start(b, True, True, 0)
@@ -150,7 +191,9 @@ class Game(Gtk.ApplicationWindow):
 
     def on_focus(self, w, _e):
         if self.own_voice and not self.building:
-            self.say(w.get_label().replace("_", "") + ", button")
+            acc = w.get_accessible()
+            kind = ", button. " if isinstance(w, Gtk.Button) else ". "
+            self.say(acc.get_name() + kind + (acc.get_description() or ""))
         return False
 
     # ------------------------------------------------------------- pages
@@ -174,6 +217,7 @@ class Game(Gtk.ApplicationWindow):
         choices = " ".join(f"{i}: {lab.rstrip('.')}." for i, (lab, _f) in enumerate(options, 1))
         self.spoken = f"{title}. {text}\n\n{'Choices. ' + choices if len(options) > 1 else choices}"
         self.building = True
+        self.set_title(APP_NAME if title == APP_NAME else f"{title} - {APP_NAME}")
         # a new box each time, so a screen reader reads the new page when it gets the focus
         for c in self.holder.get_children():
             c.destroy()
@@ -187,17 +231,19 @@ class Game(Gtk.ApplicationWindow):
         story.get_style_context().add_class("story")
         story.get_accessible().set_name(self.spoken)
         box.pack_start(story, False, False, 0)
+        choices_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        label(choices_box, "Choices")
+        box.pack_start(choices_box, False, False, 0)
         for i, (lab, fn) in enumerate(options, 1):
             num = f"{i}. " if i <= 9 else ""
             b = Gtk.Button()
             lw = Gtk.Label(label=num + lab, xalign=0, wrap=True)
             b.add(lw)
-            b.get_label = lambda t=num + lab: t
-            b.get_accessible().set_name(num + lab)
+            label(b, num + lab, f"Choice {i} of {len(options)}." if len(options) > 1 else "")
             b.get_style_context().add_class("choice")
             b.connect("clicked", lambda _b, k=i - 1: self.pick(k))
             b.connect("focus-in-event", self.on_focus)
-            box.pack_start(b, False, False, 0)
+            choices_box.pack_start(b, False, False, 0)
         self.holder.pack_start(box, True, True, 0)
         box.show_all()
         self.story = story
@@ -428,7 +474,7 @@ class Game(Gtk.ApplicationWindow):
     def show_settings(self):
         self.hush()
         d = Gtk.Dialog(title="Settings", transient_for=self, modal=True)
-        d.add_button("_Close", Gtk.ResponseType.CLOSE)
+        label(d.add_button("_Close", Gtk.ResponseType.CLOSE), "Close settings")
         box = d.get_content_area()
         box.set_spacing(10)
         box.set_border_width(16)
@@ -445,16 +491,50 @@ class Game(Gtk.ApplicationWindow):
             r.pack_start(w, False, False, 0)
             box.pack_start(r, False, False, 0)
 
-        combo = Gtk.ComboBoxText()
-        for k, t in (("auto", "Automatic: only when no screen reader is running"), ("on", "Always on"), ("off", "Always off")):
-            combo.append(k, t)
-        combo.set_active_id(self.cfg["voice"] if self.cfg["voice"] in ("auto", "on", "off") else "auto")
-        combo.connect("changed", lambda w: put("voice", w.get_active_id()))
-        row("The game's own _voice:", combo)
-        box.pack_start(app_voices.voice_row(before=self.hush, get_rate=lambda: self.cfg["rate"]), False, False, 0)
+        box.pack_start(Gtk.Label(label="The game's own voice:", xalign=0), False, False, 0)
+        first = None
+        for k, t, what in (("auto", "_Automatic", "The game talks only when no screen reader can read it"),
+                           ("on", "Always o_n", "The game always talks"), ("off", "Always o_ff", "The game never talks")):
+            rb = Gtk.RadioButton.new_with_mnemonic_from_widget(first, t)
+            first = first or rb
+            label(rb, "The game's own voice: " + t.replace("_", "").lower(), what)
+            rb.set_active(k == self.cfg["voice"])
+            rb.connect("toggled", lambda w, k=k: w.get_active() and put("voice", k))
+            box.pack_start(rb, False, False, 0)
+        # plain buttons, because screen readers can't always read a GTK drop-down list
+        names = app_voices.voices()
+        ids = [v for v, _n in names]
+        voices = Gtk.Box(spacing=8)
+        shown = Gtk.Label(xalign=0)
+        voices.pack_start(shown, True, True, 0)
+        buttons = []
+
+        def show_voice():
+            v = app_voices.get_voice()
+            name = names[ids.index(v)][1] if v in ids else "not chosen"
+            shown.set_text("Voice for all my apps: " + name)
+            for w, what in buttons:
+                label(w, what, f"Voice for all my apps is now {name}")
+
+        def change_voice(step):
+            v = app_voices.get_voice()
+            k = (ids.index(v) + step) % len(ids) if v in ids else 0
+            app_voices.set_voice(ids[k])
+            show_voice()
+            self.hush()
+            self.speech = app_voices.start(f"{names[k][1]}. Hello, this is my voice.", self.cfg["rate"])
+
+        for text, what, step in (("Pre_vious voice", "Previous voice", -1), ("Ne_xt voice", "Next voice", 1)):
+            w = Gtk.Button(label=text, use_underline=True)
+            w.connect("clicked", lambda _w, s=step: change_voice(s))
+            buttons.append((w, what))
+            voices.pack_start(w, False, False, 0)
+        show_voice()
+        box.pack_start(voices, False, False, 0)
         for key, text, lo, hi, step in (("rate", "Speaking s_peed:", 80, 400, 10), ("volume", "Sound v_olume:", 0, 100, 5), ("size", "Text si_ze:", 10, 48, 2)):
             sp = Gtk.SpinButton.new_with_range(lo, hi, step)
             sp.set_value(self.cfg[key])
+            label(sp, text.replace("_", "").rstrip(":"), f"From {lo} to {hi}. Use the Up and Down arrow keys.")
             sp.connect("value-changed", lambda w, k=key: put(k, w.get_value_as_int()))
             row(text, sp)
         for key, text in (("sounds", "Sound _effects"), ("music", "_Music"), ("pictures", "Describe each new _picture"), ("contrast", "_High contrast, yellow on black")):
@@ -462,28 +542,25 @@ class Game(Gtk.ApplicationWindow):
             cb.connect("toggled", lambda w, k=key: put(k, w.get_active()))
             box.pack_start(cb, False, False, 0)
         if self.own_voice:
-            def speak(w, _e, name):
+            def speak(w, _e):
+                acc = w.get_accessible()
                 val = ""
                 if isinstance(w, Gtk.SpinButton):
-                    val = str(w.get_value_as_int())
-                elif w.get_ancestor(Gtk.ComboBox):
-                    val = w.get_ancestor(Gtk.ComboBox).get_active_text() or ""
+                    val = f", {w.get_value_as_int()}"
+                elif isinstance(w, Gtk.RadioButton):
+                    val = ", radio button, " + ("selected" if w.get_active() else "not selected")
                 elif isinstance(w, Gtk.CheckButton):
-                    val = "on" if w.get_active() else "off"
-                self.say(f"{name} {val}")
+                    val = ", check box, " + ("checked" if w.get_active() else "not checked")
+                self.say(f"{acc.get_name()}{val}. {acc.get_description() or ''}")
                 return False
 
             def hook(w):
                 if isinstance(w, (Gtk.SpinButton, Gtk.Button)) and w.get_can_focus():
-                    acc = w.get_accessible()
-                    name = (w.get_label() or "").replace("_", "") if isinstance(w, Gtk.Button) else ""
-                    if not name:
-                        p = (w.get_ancestor(Gtk.ComboBox) or w).get_parent()
-                        while p and not isinstance(p, Gtk.Box):
-                            p = p.get_parent()
-                        labs = [c for c in (p.get_children() if p else []) if isinstance(c, Gtk.Label)]
-                        name = labs[0].get_text() if labs else (acc.get_name() or "list")
-                    w.connect("focus-in-event", speak, name)
+                    w.connect("focus-in-event", speak)
+                    if isinstance(w, Gtk.SpinButton):
+                        w.connect("value-changed", lambda s: self.say(str(s.get_value_as_int())))
+                    elif isinstance(w, Gtk.CheckButton):
+                        w.connect("toggled", lambda c: c.has_focus() and self.say("checked" if c.get_active() else "not checked"))
                 if isinstance(w, Gtk.Container):
                     w.forall(hook)
             hook(d)
@@ -522,6 +599,11 @@ class Game(Gtk.ApplicationWindow):
 
     def on_draw(self, w, cr):
         bf_art.draw(cr, w.get_allocated_width(), w.get_allocated_height(), self.art)
+        if w.has_focus():
+            cr.set_source_rgb(1, 1, 0)
+            cr.set_line_width(8)
+            cr.rectangle(0, 0, w.get_allocated_width(), w.get_allocated_height())
+            cr.stroke()
         return False
 
 
