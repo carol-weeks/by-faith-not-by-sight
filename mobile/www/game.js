@@ -6,7 +6,7 @@ const HELP = `By Faith, Not by Sight is a story you play by making choices.
 
 Each page has the story first, and then your choices as buttons. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
 
-The buttons at the bottom of every page repeat the page, tell you your status, open your journal, this help, and the settings. Your phone's Back button goes back.
+The buttons at the bottom of every page repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
 Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
 
@@ -20,7 +20,7 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 };
-const prefs = { speech: true, sound: true, music: true, vibrate: true, dark: false, size: 20, rate: 1 };
+const prefs = { speech: true, sound: true, music: true, vibrate: true, pictures: true, dark: false, size: 20, rate: 1 };
 try { const p = JSON.parse(store.get("prefs")) || {}; for (const k in prefs) if (typeof p[k] === typeof prefs[k]) prefs[k] = p[k]; } catch (e) { /* use the normal settings */ }
 
 // ---------------------------------------------------------------- speech
@@ -61,16 +61,21 @@ async function playMusic() {
 document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 // ---------------------------------------------------------------- pages
-let page = null, side = false, spoken = "", art = "sunrise", onBack = null;
+let page = null, side = false, spoken = "", art = "sunrise", described = "";
 let state = null, battle = null, cave = null, saved = "", beforeBattle = "", tries = 0;
 function make(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function button(text, fn) { return make("button", { type: "button", textContent: text, onclick: fn }); }
 
 // options: [[words, function]]
 function show(p) {
+  art = p.art || art;
+  if (!p.side && art !== described && prefs.pictures) {
+    // describe each new picture as part of the page, after the story
+    described = art;
+    p = { ...p, art, text: p.text + "\n\nPicture: " + STORY.PICTURES[art] };
+  }
   if (!p.side) page = p;
   side = !!p.side;
-  art = p.art || art;
   const pic = $("picture");
   pic.src = `pictures/${art}.png`; pic.alt = "Picture: " + STORY.PICTURES[art];
   const n = p.options.length, words = `${p.title}. ${p.text}`;
@@ -181,6 +186,7 @@ function caveGo(way) {
 // ----------------------------------------------------------- side pages
 function statusPage() { sidePage("Status", state ? (battle ? battle.status() + "\n\n" : "") + state.status() : "Your story has not begun yet."); }
 function journalPage() { sidePage("Your Journal", state && state.journal.length ? state.journal.join("\n\n") : "Nothing has happened yet."); }
+function picturePage() { sidePage("The Picture", STORY.PICTURES[art]); }
 function helpPage() { sidePage("How to Play", HELP); }
 function applyPrefs() {
   document.body.classList.toggle("dark", prefs.dark);
@@ -191,7 +197,7 @@ function applyPrefs() {
 }
 function settingsPage() {
   const extra = [];
-  for (const [k, t] of [["speech", "Read aloud when TalkBack is off"], ["sound", "Sound effects"], ["music", "Music"], ["vibrate", "Vibration"], ["dark", "High contrast, yellow on black"]]) {
+  for (const [k, t] of [["speech", "Read aloud when TalkBack is off"], ["sound", "Sound effects"], ["music", "Music"], ["vibrate", "Vibration"], ["pictures", "Describe each new picture"], ["dark", "High contrast, yellow on black"]]) {
     const box = make("input", { type: "checkbox", checked: prefs[k], onchange: e => { prefs[k] = e.target.checked; applyPrefs(); if (k === "music" && prefs.music) playMusic(); speak(`${t}, ${prefs[k] ? "on" : "off"}`); } });
     extra.push(make("label", { className: "check" }, box, " " + t));
   }
@@ -203,7 +209,7 @@ function settingsPage() {
   }
   sidePage("Settings", "Change these the way you like. They are saved right away.", extra);
 }
-for (const [t, fn] of [["Repeat", repeat], ["Status", statusPage], ["Journal", journalPage], ["How to play", helpPage], ["Settings", settingsPage]]) $("bar").append(button(t, fn));
+for (const [t, fn] of [["Repeat", repeat], ["Status", statusPage], ["Journal", journalPage], ["Picture", picturePage], ["How to play", helpPage], ["Settings", settingsPage]]) $("bar").append(button(t, fn));
 applyPrefs();
 titlePage();
 // when the app has just opened, TalkBack may not be ready to read the first page yet

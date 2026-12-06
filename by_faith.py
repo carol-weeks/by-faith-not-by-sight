@@ -28,12 +28,12 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")
 READER = re.compile(rb"(^|/)\.?(orca|linda)(-wrapped)?$|/[a-z0-9]{32}-(linda|orca)-\d[^/]*/")
-DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size=18, contrast=False)
+DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size=18, contrast=False, pictures=True)
 
 HELP = """By Faith, Not by Sight is a story you play by making choices.
 
@@ -43,7 +43,7 @@ Keys:
 R: repeat this page.
 T: hear your health, grace, virtues and bag.
 J: read your journal, the story so far.
-P: describe the picture.
+P: describe the picture. Each new picture is also described after the story. You can turn that off in settings.
 M: turn the music on or off.
 Escape: stop speaking.
 F1 or H: this help.
@@ -106,6 +106,8 @@ class Game(Gtk.ApplicationWindow):
         self.picture.connect("draw", self.on_draw)
         outer.pack_start(self.picture, False, False, 0)
         self.art = "sunrise"
+        self.described = None       # the picture described last
+        self.picture.get_accessible().set_role(Atk.Role.IMAGE)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         outer.pack_start(self.scroll, True, True, 0)
         self.holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -113,7 +115,7 @@ class Game(Gtk.ApplicationWindow):
         self.holder.set_focus_vadjustment(self.scroll.get_vadjustment())
         bar = Gtk.Box(spacing=6, margin=8)
         for label, fn in (("_Repeat (R)", self.repeat), ("S_tatus (T)", self.show_status), ("_Journal (J)", self.show_journal),
-                          ("_Help (F1)", self.show_help), ("Settin_gs (F2)", self.show_settings)):
+                          ("_Picture (P)", self.show_picture), ("_Help (F1)", self.show_help), ("Settin_gs (F2)", self.show_settings)):
             b = Gtk.Button(label=label, use_underline=True)
             b.connect("clicked", lambda _b, f=fn: f())
             b.connect("focus-in-event", self.on_focus)
@@ -159,7 +161,13 @@ class Game(Gtk.ApplicationWindow):
         if not quiet:
             self.page = (title, text, options, art)
         self.options = options
+        new_art = (art or self.art) != self.described
         self.art = art or self.art
+        if new_art and self.cfg["pictures"] and not quiet:
+            # describe each new picture as part of the page, after the story
+            self.described = self.art
+            text += "\n\nPicture: " + bf_art.ART[self.art][3]
+            self.page = (title, text, options, self.art)
         self.picture.queue_draw()
         acc = self.picture.get_accessible()
         acc.set_name("Picture: " + bf_art.ART[self.art][3])
@@ -387,6 +395,9 @@ class Game(Gtk.ApplicationWindow):
         lines = self.state["journal"] if self.state else []
         self.side_page("Your Journal", "\n".join(lines) or "Nothing has happened yet.")
 
+    def show_picture(self):
+        self.side_page("The Picture", bf_art.ART[self.art][3])
+
     def show_help(self):
         self.side_page("How to Play", HELP)
 
@@ -446,7 +457,7 @@ class Game(Gtk.ApplicationWindow):
             sp.set_value(self.cfg[key])
             sp.connect("value-changed", lambda w, k=key: put(k, w.get_value_as_int()))
             row(text, sp)
-        for key, text in (("sounds", "Sound _effects"), ("music", "_Music"), ("contrast", "_High contrast, yellow on black")):
+        for key, text in (("sounds", "Sound _effects"), ("music", "_Music"), ("pictures", "Describe each new _picture"), ("contrast", "_High contrast, yellow on black")):
             cb = Gtk.CheckButton(label=text, use_underline=True, active=self.cfg[key])
             cb.connect("toggled", lambda w, k=key: put(k, w.get_active()))
             box.pack_start(cb, False, False, 0)
@@ -503,7 +514,7 @@ class Game(Gtk.ApplicationWindow):
         else:
             fn = {"r": self.repeat, "t": self.show_status, "j": self.show_journal, "h": self.show_help, "f1": self.show_help,
                   "f2": self.show_settings, "m": self.toggle_music, "escape": self.hush,
-                  "p": lambda: self.say("Picture: " + bf_art.ART[self.art][3])}.get(key)
+                  "p": self.show_picture}.get(key)
         if fn:
             fn()
             return True

@@ -6,17 +6,17 @@ import random
 
 # sky top, sky bottom, ground, description
 ART = {
-    "prairie": ((.35, .62, .90), (.98, .88, .65), (.72, .60, .30), "A wide golden prairie under a blue sky, with a road and far mountains."),
-    "town": ((.45, .68, .92), (.95, .90, .80), (.66, .50, .34), "A small wooden frontier town on a sunny day."),
-    "chapel": ((.40, .55, .85), (.98, .82, .70), (.42, .58, .32), "A white chapel with a steeple and a cross."),
-    "night": ((.03, .04, .16), (.14, .16, .36), (.10, .12, .14), "The town at night, under the moon."),
-    "fire": ((.15, .05, .08), (.85, .35, .12), (.20, .12, .10), "The schoolhouse on fire, against a dark sky."),
-    "camp": ((.02, .03, .14), (.12, .14, .34), (.10, .16, .12), "A campfire beneath a sky full of stars."),
-    "mine": ((.02, .02, .03), (.10, .09, .10), (.05, .05, .06), "The inside of a mine, almost completely dark."),
-    "wedding": ((.50, .72, .95), (1, .88, .90), (.45, .66, .36), "Sara and James on their wedding day outside the chapel, with flowers all around."),
-    "home": ((.95, .62, .45), (1, .88, .68), (.45, .55, .30), "A little house at sunset, with a warm light in the window."),
-    "storm": ((.06, .07, .12), (.24, .26, .34), (.10, .13, .10), "A little house in a thunderstorm."),
-    "sunrise": ((.95, .55, .50), (1, .90, .55), (.35, .52, .30), "A golden sunrise over the spring at Mercy Creek."),
+    "prairie": ((.35, .62, .90), (.98, .88, .65), (.72, .60, .30), "A pale dirt road runs across a golden prairie, with sandy brown mountains behind it and a yellow sun in a blue sky. On the road stand Sara, in a long purple dress, and James, in a brown coat and a tall dark hat. Each holds a white cane."),
+    "town": ((.45, .68, .92), (.95, .90, .80), (.66, .50, .34), "Four wooden buildings with peaked roofs stand in a row, in shades of brown, under a sunny sky with mountains behind. In the street are Sara, in her purple dress, and James, in his brown coat and tall hat, each with a white cane."),
+    "chapel": ((.40, .55, .85), (.98, .82, .70), (.42, .58, .32), "A white chapel with a brown roof stands in a green field, with a golden cross on top of its steeple. Sara, in purple, and James, in his brown coat and tall hat, stand in front of the door with their white canes."),
+    "night": ((.03, .04, .16), (.14, .16, .36), (.10, .12, .14), "The town at night. A pale moon and many small stars fill a dark blue sky. The wooden buildings are only dark shapes, with yellow light glowing in their windows. Sara and James stand together in the dark street with their white canes."),
+    "fire": ((.15, .05, .08), (.85, .35, .12), (.20, .12, .10), "The schoolhouse is burning. Tall orange and yellow flames leap from its roof into a dark red sky. In front of the fire stand Sara and James, side by side, holding their white canes."),
+    "camp": ((.02, .03, .14), (.12, .14, .34), (.10, .16, .12), "A small orange campfire burns beneath a deep blue sky filled with stars, with dark mountains far behind. Sara and James stand by the fire, close together, with their white canes."),
+    "mine": ((.02, .02, .03), (.10, .09, .10), (.05, .05, .06), "The inside of the mine is almost black. Heavy wooden beams frame the tunnel, one behind another, going deeper into the hill. Sara and James are dim shapes in the middle, and their white canes are the brightest things there."),
+    "wedding": ((.50, .72, .95), (1, .88, .90), (.45, .66, .36), "Sara and James on their wedding day. Sara wears a white dress, and James wears his brown coat and tall hat. They stand in front of the white chapel with its golden cross. The green grass all around them is dotted with pink, white, yellow and lavender flowers, and the sun is shining."),
+    "home": ((.95, .62, .45), (1, .88, .68), (.45, .55, .30), "A little brown house stands beside a blue stream, with warm yellow light in its windows. The sky glows peach and orange with sunset. Sara, in her purple dress, and James, in his brown coat and tall hat, stand together in the yard with their white canes."),
+    "storm": ((.06, .07, .12), (.24, .26, .34), (.10, .13, .10), "A thunderstorm at night. Rain slants across a dark gray sky, and a jagged yellow bolt of lightning strikes down on the right. The little house is dark, except for its glowing yellow windows. Sara and James stand outside in the rain, side by side, with their white canes."),
+    "sunrise": ((.95, .55, .50), (1, .90, .55), (.35, .52, .30), "The sun rises between green hills, and the sky is pink and gold. There is a little brown house on the left, and a blue stream winds through the grass on the right. In the middle, Sara, in a purple dress, and James, in a brown coat and a tall hat, stand together with their white canes."),
 }
 
 

@@ -1278,17 +1278,17 @@ const STORY = {
   ]
  },
  "PICTURES": {
-  "prairie": "A wide golden prairie under a blue sky, with a road and far mountains.",
-  "town": "A small wooden frontier town on a sunny day.",
-  "chapel": "A white chapel with a steeple and a cross.",
-  "night": "The town at night, under the moon.",
-  "fire": "The schoolhouse on fire, against a dark sky.",
-  "camp": "A campfire beneath a sky full of stars.",
-  "mine": "The inside of a mine, almost completely dark.",
-  "wedding": "Sara and James on their wedding day outside the chapel, with flowers all around.",
-  "home": "A little house at sunset, with a warm light in the window.",
-  "storm": "A little house in a thunderstorm.",
-  "sunrise": "A golden sunrise over the spring at Mercy Creek."
+  "prairie": "A pale dirt road runs across a golden prairie, with sandy brown mountains behind it and a yellow sun in a blue sky. On the road stand Sara, in a long purple dress, and James, in a brown coat and a tall dark hat. Each holds a white cane.",
+  "town": "Four wooden buildings with peaked roofs stand in a row, in shades of brown, under a sunny sky with mountains behind. In the street are Sara, in her purple dress, and James, in his brown coat and tall hat, each with a white cane.",
+  "chapel": "A white chapel with a brown roof stands in a green field, with a golden cross on top of its steeple. Sara, in purple, and James, in his brown coat and tall hat, stand in front of the door with their white canes.",
+  "night": "The town at night. A pale moon and many small stars fill a dark blue sky. The wooden buildings are only dark shapes, with yellow light glowing in their windows. Sara and James stand together in the dark street with their white canes.",
+  "fire": "The schoolhouse is burning. Tall orange and yellow flames leap from its roof into a dark red sky. In front of the fire stand Sara and James, side by side, holding their white canes.",
+  "camp": "A small orange campfire burns beneath a deep blue sky filled with stars, with dark mountains far behind. Sara and James stand by the fire, close together, with their white canes.",
+  "mine": "The inside of the mine is almost black. Heavy wooden beams frame the tunnel, one behind another, going deeper into the hill. Sara and James are dim shapes in the middle, and their white canes are the brightest things there.",
+  "wedding": "Sara and James on their wedding day. Sara wears a white dress, and James wears his brown coat and tall hat. They stand in front of the white chapel with its golden cross. The green grass all around them is dotted with pink, white, yellow and lavender flowers, and the sun is shining.",
+  "home": "A little brown house stands beside a blue stream, with warm yellow light in its windows. The sky glows peach and orange with sunset. Sara, in her purple dress, and James, in his brown coat and tall hat, stand together in the yard with their white canes.",
+  "storm": "A thunderstorm at night. Rain slants across a dark gray sky, and a jagged yellow bolt of lightning strikes down on the right. The little house is dark, except for its glowing yellow windows. Sara and James stand outside in the rain, side by side, with their white canes.",
+  "sunrise": "The sun rises between green hills, and the sky is pink and gold. There is a little brown house on the left, and a blue stream winds through the grass on the right. In the middle, Sara, in a purple dress, and James, in a brown coat and a tall hat, stand together with their white canes."
  },
  "SOUNDS": [
   "baby",

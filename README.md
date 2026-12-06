@@ -19,7 +19,7 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 - Every choice has a number key and a button.
 - Works with screen readers such as Linda and Orca. When none is running, the game speaks with its own voice.
 - Sound effects, and "Amazing Grace" as the music. Every sound is also described in words.
-- Pictures with spoken descriptions, adjustable text size, and high contrast (yellow on black).
+- Every picture has a full description, read after the story when the picture changes, or any time with P. Adjustable text size, and high contrast (yellow on black).
 
 ## Keys
 
