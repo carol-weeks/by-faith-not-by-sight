@@ -30,7 +30,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -121,7 +121,9 @@ class Game(Gtk.ApplicationWindow):
             self.cfg.update({k: got[k] for k in DEFAULTS if type(got.get(k)) is type(DEFAULTS[k])})
         except (OSError, ValueError, AttributeError):
             pass
-        self.reader = screen_reader_running() and screen_reader_can_reach_us()
+        running = screen_reader_running()
+        self.reader = running and screen_reader_can_reach_us()
+        self.cut_off = running and not self.reader
         self.speech = None
         self.sounds = Sounds()
         self.state = None
@@ -174,7 +176,8 @@ class Game(Gtk.ApplicationWindow):
     # ------------------------------------------------------------ speech
     @property
     def own_voice(self):
-        return self.cfg["voice"] == "on" or (self.cfg["voice"] == "auto" and not self.reader)
+        # a screen reader that can't reach the game would leave its user in silence, so then always talk
+        return self.cut_off or self.cfg["voice"] == "on" or (self.cfg["voice"] == "auto" and not self.reader)
 
     def hush(self):
         if self.speech:
@@ -530,7 +533,7 @@ class Game(Gtk.ApplicationWindow):
         box.pack_start(Gtk.Label(label="The game's own voice:", xalign=0), False, False, 0)
         first = None
         for k, t, what in (("auto", "_Automatic", "The game talks only when no screen reader can read it"),
-                           ("on", "Always o_n", "The game always talks"), ("off", "Always o_ff", "The game never talks")):
+                           ("on", "Always o_n", "The game always talks"), ("off", "Always o_ff", "The game talks only if your screen reader stops working with it")):
             rb = Gtk.RadioButton.new_with_mnemonic_from_widget(first, t)
             first = first or rb
             label(rb, "The game's own voice: " + t.replace("_", "").lower(), what)
