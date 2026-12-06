@@ -14,6 +14,7 @@ import os
 import re
 import socket
 import sys
+import time
 
 import gi
 
@@ -29,9 +30,10 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
+SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
 SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")
 READER = re.compile(rb"(^|/)\.?(orca|linda)(-wrapped)?$|/[a-z0-9]{32}-(linda|orca)-\d[^/]*/")
 DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size=18, contrast=False, pictures=True)
@@ -49,7 +51,7 @@ M: turn the music on or off.
 Escape: stop speaking.
 F1 or H: this help.
 F2: settings, for the voice, sounds, text size and colors.
-Control S: save. Control N: go to the title page. Control Q: quit.
+S or Control S: save your story in one of three places. Control N: go to the title page. Control Q: quit.
 
 Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
 
@@ -150,7 +152,8 @@ class Game(Gtk.ApplicationWindow):
         bar = Gtk.Box(spacing=6, margin=8)
         label(bar, "Game tools")
         bar.get_accessible().set_role(Atk.Role.TOOL_BAR)
-        for text, fn, name, key in (("_Repeat (R)", self.repeat, "Repeat this page", "R"),
+        for text, fn, name, key in (("Sa_ve (S)", self.save_page, "Save your story", "S"),
+                                    ("_Repeat (R)", self.repeat, "Repeat this page", "R"),
                                     ("S_tatus (T)", self.show_status, "Status: health, grace and bag", "T"),
                                     ("_Journal (J)", self.show_journal, "Journal: the story so far", "J"),
                                     ("_Picture (P)", self.show_picture, "Describe the picture", "P"),
@@ -285,8 +288,8 @@ class Game(Gtk.ApplicationWindow):
         title, text, options, art = self.page
         self.show_page(title, text, options, art)
 
-    def side_page(self, title, text):
-        self.show_page(title, text, [("Go back", self.back)], quiet=True)
+    def side_page(self, title, text, options=(), sound=None):
+        self.show_page(title, text, [*options, ("Go back", self.back)], quiet=True, sound=sound)
 
     # ------------------------------------------------------------- title
     def title_page(self):
@@ -294,6 +297,8 @@ class Game(Gtk.ApplicationWindow):
         opts = []
         if os.path.exists(SAVE):
             opts.append(("Continue your story", self.load))
+        if any(os.path.exists(p) for p in SLOTS):
+            opts.append(("Open a story you saved", self.load_page))
         opts += [("Begin a new story", self.new_page), ("How to play", self.show_help),
                  ("Settings", lambda: (self.back(), self.show_settings())), ("Quit", self.close)]
         self.show_page(APP_NAME, "A story of love, faith and courage in the 1800s.\n\n"
@@ -302,36 +307,67 @@ class Game(Gtk.ApplicationWindow):
 
     def new_page(self):
         opts = [(lab, lambda k=k: self.new(k)) for k, (lab, _m) in DIFFICULTY.items()]
-        note = " Beginning a new story replaces your saved one." if os.path.exists(SAVE) else ""
+        note = " This replaces the story under Continue. Stories in your three save places are kept." if os.path.exists(SAVE) else ""
         self.show_page("A New Story", "How hard should the battles be?" + note, opts + [("Go back", self.title_page)])
 
     def new(self, difficulty):
         self.state = State(difficulty)
         self.go()
 
-    def load(self):
+    def load(self, path=SAVE):
         try:
-            with open(SAVE, encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 self.state = State.loads(f.read())
         except (OSError, ValueError, TypeError, KeyError):
             # keep the damaged file, in case somebody can mend it
             try:
-                os.replace(SAVE, SAVE + ".damaged")
+                os.replace(path, path + ".damaged")
             except OSError:
                 pass
             self.show_page("Your Saved Story", "I'm sorry, your saved story could not be opened.", [("Go to the title page", self.title_page)])
             return
         self.go("Welcome back.")
 
-    def save(self, loud=False):
+    @staticmethod
+    def slot_text(n):
+        """What is in save place n."""
+        try:
+            with open(SLOTS[n], encoding="utf-8") as f:
+                s = State.loads(f.read())
+            when = time.strftime("%B %d at %I:%M %p", time.localtime(os.path.getmtime(SLOTS[n]))).replace(" 0", " ")
+            return f"{SCENES[s['node']]['title']}, level {s['level']}, saved {when}"
+        except FileNotFoundError:
+            return "empty"
+        except (OSError, ValueError, TypeError, KeyError):
+            return "cannot be read"
+
+    def save_page(self):
         if not self.state:
-            if loud:
-                self.say("There is no story to save yet.")
+            self.side_page("Save Your Story", "There is no story to save yet. Begin or continue a story first.")
+            return
+        extra = " You are in a battle, so this will save from the start of the battle." if self.battle else ""
+        self.side_page("Save Your Story", "Choose a place to save. The game also saves by itself after every scene." + extra,
+                       [(f"Save place {n + 1}: {self.slot_text(n)}", lambda n=n: self.save_slot(n)) for n in range(len(SLOTS))])
+
+    def save_slot(self, n, sure=False):
+        if os.path.exists(SLOTS[n]) and not sure:
+            self.side_page("Replace It?", f"Save place {n + 1} already has a story: {self.slot_text(n)}. Replace it with this one?",
+                           [("Yes, replace it", lambda: self.save_slot(n, True)), ("No, choose another place", self.save_page)])
             return
         try:
+            write_file(SLOTS[n], self.saved)
+        except OSError as e:
+            self.side_page("Not Saved", f"Your story could not be saved. {e.strerror}.")
+            return
+        self.side_page("Saved", f"Your story is saved in place {n + 1}. To come back to it, choose Open a story you saved, on the title page.", sound="right")
+
+    def load_page(self):
+        opts = [(f"Place {n + 1}: {self.slot_text(n)}", lambda p=p: self.load(p)) for n, p in enumerate(SLOTS) if os.path.exists(p)]
+        self.show_page("Open a Saved Story", "Which story would you like to open? It will become the story under Continue.", opts + [("Go back", self.title_page)])
+
+    def save(self):
+        try:
             write_file(SAVE, self.saved)
-            if loud:
-                self.say("Your story is saved.")
         except OSError as e:
             self.say(f"Your story could not be saved. {e.strerror}.")
 
@@ -585,11 +621,11 @@ class Game(Gtk.ApplicationWindow):
         name = Gdk.keyval_name(e.keyval) or ""
         key = name.lower()
         if ctrl:
-            fn = {"s": lambda: self.save(True), "n": self.title_page, "q": self.close}.get(key)
+            fn = {"s": self.save_page, "n": self.title_page, "q": self.close}.get(key)
         elif key.replace("kp_", "") in "123456789" and key:
             fn = lambda: self.pick(int(key.replace("kp_", "")) - 1)  # noqa: E731
         else:
-            fn = {"r": self.repeat, "t": self.show_status, "j": self.show_journal, "h": self.show_help, "f1": self.show_help,
+            fn = {"s": self.save_page, "r": self.repeat, "t": self.show_status, "j": self.show_journal, "h": self.show_help, "f1": self.show_help,
                   "f2": self.show_settings, "m": self.toggle_music, "escape": self.hush,
                   "p": self.show_picture}.get(key)
         if fn:

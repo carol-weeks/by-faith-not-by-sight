@@ -6,7 +6,7 @@ const HELP = `By Faith, Not by Sight is a story you play by making choices.
 
 Each page has the story first, and then your choices as buttons. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
 
-The buttons at the bottom of every page repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
+The buttons at the bottom of every page save your story in one of three places, repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
 Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
 
@@ -100,7 +100,7 @@ function show(p) {
   setTimeout(() => { if (now === spoken) speak(spoken); }, p.sound ? 700 : 50);
 }
 function goBack() { show({ ...page, sound: null, music: false }); }
-function sidePage(title, text, extra) { hush(); show({ title, text, extra, side: true, options: [["Go back", goBack]] }); }
+function sidePage(title, text, extra, options = [], sound) { hush(); show({ title, text, extra, sound, side: true, options: [...options, ["Go back", goBack]] }); }
 function repeat() {
   speak(spoken);
   const s = $("main").querySelector(".story"); s.blur(); setTimeout(() => s.focus(), 100);
@@ -117,22 +117,53 @@ function titlePage() {
   battle = cave = null;
   const options = [];
   if (store.get("save")) options.push(["Continue your story", loadGame]);
+  if (SLOTS.some(k => store.get(k))) options.push(["Open a story you saved", loadPage]);
   options.push(["Begin a new story", newPage], ["How to play", helpPage], ["Settings", settingsPage]);
   show({ title: NAME, text: "A story of love, faith and courage in the 1800s.\n\nSara and James are both blind. Together they will face outlaws, find love, and walk by the grace of God.\n\n\"For we walk by faith, not by sight.\" Second Corinthians 5:7.", options, art: "sunrise", music: true });
 }
 function newPage() {
-  show({ title: "A New Story", text: "How hard should the battles be?" + (store.get("save") ? " Beginning a new story replaces your saved one." : ""),
+  show({ title: "A New Story", text: "How hard should the battles be?" + (store.get("save") ? " This replaces the story under Continue. Stories in your three save places are kept." : ""),
     options: [...Object.entries(STORY.DIFFICULTY).map(([k, [t]]) => [t, () => { state = new State(k); go(); }]), ["Go back", titlePage]] });
 }
-function loadGame() {
-  try { state = State.loads(store.get("save")); }
+function loadGame() { openStory("save", store.get("save")); }
+function openStory(key, text) {
+  try { state = State.loads(text); }
   catch (e) {
-    store.set("save-damaged", store.get("save") || "");
-    try { localStorage.removeItem("save"); } catch (e2) { /* nothing to do */ }
+    store.set(key + "-damaged", store.get(key) || "");
+    try { localStorage.removeItem(key); } catch (e2) { /* nothing to do */ }
     show({ title: "Your Saved Story", text: "I'm sorry, your saved story could not be opened.", options: [["Go to the title page", titlePage]] });
     return;
   }
   go("Welcome back.");
+}
+// three places to keep stories; each holds {when, story}
+const SLOTS = ["slot-1", "slot-2", "slot-3"];
+function readSlot(k) { try { return JSON.parse(store.get(k)); } catch (e) { return null; } }
+function slotText(k) {
+  if (!store.get(k)) return "empty";
+  try {
+    const d = readSlot(k), s = State.loads(d.story);
+    const when = new Date(d.when).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return `${STORY.SCENES[s.node].title}, level ${s.level}, saved ${when}`;
+  } catch (e) { return "cannot be read"; }
+}
+function savePage() {
+  if (!state) { sidePage("Save Your Story", "There is no story to save yet. Begin or continue a story first."); return; }
+  sidePage("Save Your Story", "Choose a place to save. The game also saves by itself after every scene." + (battle ? " You are in a battle, so this will save from the start of the battle." : ""), [],
+    SLOTS.map((k, i) => [`Save place ${i + 1}: ${slotText(k)}`, () => saveSlot(i)]));
+}
+function saveSlot(i, sure) {
+  const k = SLOTS[i];
+  if (store.get(k) && !sure) {
+    sidePage("Replace It?", `Save place ${i + 1} already has a story: ${slotText(k)}. Replace it with this one?`, [],
+      [["Yes, replace it", () => saveSlot(i, true)], ["No, choose another place", savePage]]);
+  } else if (store.set(k, JSON.stringify({ when: Date.now(), story: saved })))
+    sidePage("Saved", `Your story is saved in place ${i + 1}. To come back to it, choose Open a story you saved, on the title page.`, [], [], "right");
+  else sidePage("Not Saved", "Your story could not be saved. The phone's storage may be full.");
+}
+function loadPage() {
+  show({ title: "Open a Saved Story", text: "Which story would you like to open? It will become the story under Continue.",
+    options: [...SLOTS.map((k, i) => [k, i]).filter(([k]) => store.get(k)).map(([k, i]) => [`Place ${i + 1}: ${slotText(k)}`, () => openStory(k, (readSlot(k) || {}).story)]), ["Go back", titlePage]] });
 }
 function save() { if (!store.set("save", saved)) tell("Your story could not be saved. The phone's storage may be full."); }
 const after = (before, text) => (before ? before + "\n\n" : "") + text;
@@ -209,7 +240,7 @@ function settingsPage() {
   }
   sidePage("Settings", "Change these the way you like. They are saved right away.", extra);
 }
-for (const [t, fn] of [["Repeat", repeat], ["Status", statusPage], ["Journal", journalPage], ["Picture", picturePage], ["How to play", helpPage], ["Settings", settingsPage]]) $("bar").append(button(t, fn));
+for (const [t, fn] of [["Save", savePage], ["Repeat", repeat], ["Status", statusPage], ["Journal", journalPage], ["Picture", picturePage], ["How to play", helpPage], ["Settings", settingsPage]]) $("bar").append(button(t, fn));
 applyPrefs();
 titlePage();
 // when the app has just opened, TalkBack may not be ready to read the first page yet

@@ -12,7 +12,7 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 - Win each battle by fighting **or** by making peace. Outlaws you make peace with may help you later.
 - A maze you find your way through by listening.
 - You can't lose: Sara and James can always rise and try again. Three difficulty levels.
-- The game saves by itself.
+- The game saves by itself after every scene, and you can keep three more saved stories.
 
 ## Accessibility
 
@@ -34,6 +34,7 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 | Escape | stop speaking |
 | F1 or H | help |
 | F2 | settings |
+| S | save your story |
 | Ctrl+S, Ctrl+N, Ctrl+Q | save, title page, quit |
 
 ## Build and run
