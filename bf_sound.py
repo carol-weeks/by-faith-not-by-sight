@@ -3,6 +3,7 @@ The music is "Amazing Grace" (tune "New Britain", 1829), which is in the public 
 Copyright (C) 2026 carol. GNU AGPL version 3 or later.
 """
 import array
+import sys
 import math
 import os
 import random
@@ -21,7 +22,7 @@ try:
 except (ValueError, ImportError):
     Gst = None
 
-RATE = 22050
+RATE = 48000      # 1.4.2: every sound is 24-bit, 48000 Hz, stereo (was 16-bit, 22050 Hz)
 NOTES = {"D": 293.66, "E": 329.63, "G": 392.0, "A": 440.0, "B": 493.88, "d": 587.33}
 GRACE = ("D1 G2 B.5 G.5 B2 A1 G2 E1 D2 D1 G2 B.5 G.5 B2 A.5 B.5 d5 B1 "
          "d1.5 B.5 d.5 B.5 G2 D1 E1.5 G.5 G.5 E.5 D2 D1 G2 B.5 G.5 B2 A1 G5")
@@ -135,7 +136,7 @@ class Sounds:
         self.volume = 0.7
         self.playing = set()
         self.music = None
-        self.dir = os.path.join(GLib.get_user_cache_dir(), "by-faith-not-by-sight", "sounds-1")
+        self.dir = os.path.join(GLib.get_user_cache_dir(), "by-faith-not-by-sight", "sounds-2")   # 1.4.2: new folder, so the old 22050 Hz files are made again
         self.ok = Gst is not None and Gst.ElementFactory.find("playbin") is not None
         if self.ok:
             threading.Thread(target=self.make, daemon=True).start()
@@ -156,16 +157,21 @@ class Sounds:
             self.ok = False
 
     def write(self, name, samples, left, right):
-        data = array.array("h")
+        data = array.array("i")
         for v in samples:
-            v = max(-1.0, min(1.0, v)) * 30000
+            v = max(-1.0, min(1.0, v)) * 7680234          # 24-bit, exactly the loudness of the old 30000 of 32767
             data.append(int(v * left))
             data.append(int(v * right))
+        if sys.byteorder != "little":
+            data.byteswap()
+        b = data.tobytes()
+        pcm = bytearray(len(b) // 4 * 3)                  # keep the low three bytes of each sample
+        pcm[0::3], pcm[1::3], pcm[2::3] = b[0::4], b[1::4], b[2::4]
         with wave.open(self.path(name) + ".tmp", "wb") as w:
             w.setnchannels(2)
-            w.setsampwidth(2)
+            w.setsampwidth(3)
             w.setframerate(RATE)
-            w.writeframes(data.tobytes())
+            w.writeframes(bytes(pcm))
         os.replace(self.path(name) + ".tmp", self.path(name))
 
     def start(self, name, volume):
