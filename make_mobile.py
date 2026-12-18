@@ -3,6 +3,7 @@ Run: nix-shell -p ffmpeg 'python3.withPackages (p: [ p.pygobject3 p.pycairo ])' 
 """
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -54,7 +55,6 @@ with tempfile.TemporaryDirectory() as tmp:
     snd.dir = tmp
     snd.make()
     for name in story["SOUNDS"]:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", snd.path(name), "-c:a", "libvorbis", "-q:a", "2",
-                        "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
-                        os.path.join(WWW, "sounds", name + ".ogg")], check=True)
+        # 1.4.2: phones get the same 24-bit, 48000 Hz, stereo WAV files as the computer.
+        shutil.copyfile(snd.path(name), os.path.join(WWW, "sounds", name + ".wav"))
 print("Phone files made.")

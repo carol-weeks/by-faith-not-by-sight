@@ -36,7 +36,7 @@ let ac = null, music = null;
 const buffers = {};
 function audio() { if (!ac) ac = new AudioContext(); if (ac.state === "suspended" && !document.hidden) ac.resume(); return ac; }
 async function load(name) {
-  if (!buffers[name]) buffers[name] = fetch(`sounds/${name}.ogg`).then(r => r.arrayBuffer()).then(b => audio().decodeAudioData(b));
+  if (!buffers[name]) buffers[name] = fetch(`sounds/${name}.wav`).then(r => r.arrayBuffer()).then(b => audio().decodeAudioData(b));
   return buffers[name];
 }
 async function start(name, volume, wait = 0) {
