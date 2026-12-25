@@ -5,6 +5,8 @@ S() adds a scene, B() adds a battle. C() is one choice. Extra words on a choice:
   item: an item to receive      flag: something to remember
   need / without: only offered with / without that flag
   once: offered one time only   cost: price in dollars
+  leave: a way on (like leaving the store), shown as its own button under the
+         multiple choice. Every other choice is one of exactly 3 answers.
 Bible verses are from the King James Version.
 Copyright (C) 2026 carol. GNU AGPL version 3 or later.
 """
@@ -64,7 +66,8 @@ James Michael the Second is thirty-five, a harness maker with strong, clever han
 Whose steps will you follow first?
 """,
   C("Follow Sara in the stagecoach", "s1", flag="began_sara"),
-  C("Follow James on the road", "j1", flag="began_james"), sound="wind")
+  C("Follow James on the road", "j1", flag="began_james"),
+  C("Follow Gideon the mule", "j1", "Gideon knows the way to Mercy Creek better than anybody. You fall in beside him, and beside James.", flag="began_james"), sound="wind")
 
 S("s1", "Sara in the Stagecoach", "prairie", """
 The coach rocks and creaks. Sara holds a heavy Bible on her lap, its raised letters worn smooth. She learned to read it at the school for the blind in St. Louis, and now she is going west to teach.
@@ -143,8 +146,8 @@ It is Saturday. You have time to visit the town. Choose a place, or walk to supp
   C("Visit James's harness shop", "t_shop", once=True),
   C("Visit Sara's school", "t_school", once=True),
   C("Visit the widow Abigail, who is ill", "t_widow", once=True),
-  C("Go to the general store", "store1"),
-  C("Walk to supper together", "supper"), sound="town")
+  C("Go to the general store", "store1", leave=True),
+  C("Walk to supper together", "supper", leave=True), sound="town")
 
 S("t_chapel", "The Chapel", "chapel", """
 The chapel is cool and quiet. James shows Sara the doorpost, where his father carved words deep enough for a blind son to read.
@@ -191,7 +194,7 @@ for _n, _back in (("1", "c2"), ("2", "c4")):
       C("Buy a bandage for 2 dollars", "store" + _n, "He puts a bandage in your hand.", cost=2, item="bandage"),
       C("Buy a honey cake for 3 dollars", "store" + _n, "The honey cake is still warm.", cost=3, item="cake"),
       C("Buy a hymn page for 2 dollars", "store" + _n, "He adds a fresh hymn page to your bag.", cost=2, item="hymn"),
-      C("Leave the store", _back), sound="door")
+      C("Leave the store", _back, leave=True), sound="door")
 
 S("supper", "Eleven Years", "home", """
 Supper is stew and corn bread at the boarding house. Afterward they sit on the porch, and the crickets sing.
@@ -278,7 +281,8 @@ The Bethel mine is a day's walk into the hills. The sheriff shakes his head. "It
 Sara smiles. "Then send a woman, and a blind man to help her."
 """,
   C("Go to the general store first", "store2"),
-  C("Set out on the trail", "camp"), sound="town")
+  C("Set out on the trail", "camp"),
+  C("Pray at the chapel before you go", "camp", "James rests his hand on his father's carving. \"I will bring the blind by a way that they knew not.\" Then they set out.", faith=1, grace=2), sound="town")
 
 S("camp", "Under the Stars", "camp", """
 They camp by a stream, with old Abigail along as chaperone. She is feeling much better, and is soon snoring.
@@ -311,7 +315,9 @@ Cold air breathes out of the hillside. Inside, every sound has an edge to it.
 
 This is a maze to find your way through by listening. Good headphones help, but the words tell you everything too. At each turn, go toward the running water.
 """,
-  C("Go in", "cave"), sound="drip")
+  C("Go in", "cave"),
+  C("Pray, and then go in", "cave", "\"Thy word is a lamp unto my feet,\" Sara prays, \"and a light unto my path.\"", faith=1, grace=2),
+  C("Listen at the entrance, and then go in", "cave", "Far inside, water runs over stone. Sara smiles. \"There it is.\"", wisdom=1), sound="drip")
 
 SCENES["cave"] = dict(kind="cave", title="The Maze in the Dark", art="mine", steps=5, win="found", text="", sound=None)
 
@@ -376,7 +382,9 @@ There is cheering, and pie. And in the middle of it, James Michael the Second ha
 
 Sara knows that sound very well.
 """,
-  C("Go with him to the spring", "propose"), sound="fiddle")
+  C("Go with him to the spring", "propose"),
+  C("Take his arm and lead the way", "propose", "\"Come along, James,\" Sara says, and takes his arm. The hat stops turning.", courage=1),
+  C("Wait, and let him find the words", "propose", "Sara waits. At last James says, \"Will you walk with me to the spring?\"", wisdom=1), sound="fiddle")
 
 # ---------------------------------------------------------------- Chapter 6
 S("propose", "Chapter 6: A Threefold Cord", "sunrise", """
@@ -412,7 +420,9 @@ They kiss, the bells ring, and somebody lets go of the mule.
 
 Sara Whitfield is now Sara Michael. She and James build a little house beside the spring, with a rope rail from the door to the school, and another to the harness shop. At the gate, where the two ropes meet, they hang a bell.
 """,
-  C("Begin your life together", "c7", heal=50, grace=5), sound="wedding")
+  C("Begin your life together", "c7", heal=50, grace=5),
+  C("Ring the bell at the gate together", "c7", "The bell rings out over Mercy Creek. It is a sound they will love all their lives.", love=1, heal=50, grace=5),
+  C("Thank God for bringing you together", "c7", "\"I will bring the blind by a way that they knew not,\" James says softly. \"And He did.\"", faith=1, heal=50, grace=5), sound="wedding")
 
 # ---------------------------------------------------------------- Chapter 7
 S("c7", "Chapter 7: Tanya and James", "home", """
@@ -461,6 +471,7 @@ Rain is loud, but it draws the shape of everything it falls on. The roof. The ga
 """,
   C("Stand together", "b_amos"),
   C("Tell Amos you are sorry about his brother", "b_amos", "\"We prayed for Silas every night,\" Sara calls. The boots stop in the mud.", love=3),
+  C("Listen to the rain, and find where he stands", "b_amos", "The rain drums on a hat brim. \"By the gate,\" James whispers. \"Alone.\"", wisdom=2),
   extra=(("forgave", "James remembers the watch that Silas left on the altar, on the day he was forgiven."),), sound="thunder", heal=40)
 
 B("b_amos", "Battle: Amos Crow", "storm", "Amos Crow comes through the gate. The bell swings wildly behind him.", "amos", ["Sara", "James"], "morning",
@@ -476,7 +487,9 @@ Tanya and little James race out to the spring. Sara leans on James's shoulder an
 
 "What shall we call our story," she asks, "if anyone ever tells it?"
 """,
-  C("\"By Faith, Not by Sight.\"", "end"), sound="birds", music=True)
+  C("\"By Faith, Not by Sight.\"", "end"),
+  C("\"A Threefold Cord.\"", "end", "\"That is a good name,\" says James. \"But I know a better one. By Faith, Not by Sight.\""),
+  C("\"The Bell at the Gate.\"", "end", "\"I like that,\" says James. \"But let us call it what we have always walked by. By Faith, Not by Sight.\""), sound="birds", music=True)
 
 S("end", "The End: 1899", "sunrise", """
 The century is almost over. The gate bell rings all day long now, because everyone in Mercy Creek is always coming by.
