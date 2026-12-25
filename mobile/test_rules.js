@@ -17,7 +17,12 @@ for (const diff of ["gentle", "normal", "brave"]) for (const style of ["strike",
           while (!b.result && k++ < 400) {
             const acts = b.actions().map(a => a[0]), low = Math.min(...b.party.map(h => s.hp[h])) < s.maxHp * .4;
             const heal = low && style !== "random" && ["miracle", "sing", "cake", "bandage", "pray"].find(a => acts.includes(a));
-            b.act(heal || (style === "random" ? oneOf(acts) : style));
+            const want = heal || (style === "random" ? oneOf(acts) : style);
+            // Walk the pages like a player: 3 choices at most on each, and every action can be reached.
+            let page = 0, found = false;
+            for (let p = 0; p < 10 && !found; p++) { const m = b.menuPage(page); check(m.length >= 1 && m.length <= 3, m.length + " choices on a battle page"); if (m.some(([k, v]) => k === "act" && v === want)) found = true; else { const nx = m.find(([k]) => k === "page"); check(nx, want + " cannot be reached"); page = nx[1]; } }
+            check(found, want + " is too far away");
+            b.act(want);
           }
           if (b.result === "won" || b.result === "peace") { b.finish(); s.node = sc.win; break; }
           losses++; check(t < 200, "battle");
