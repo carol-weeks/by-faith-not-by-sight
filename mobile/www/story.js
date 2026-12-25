@@ -208,6 +208,32 @@ const STORY = {
    "text": "Mercy Creek smells of bread, pine boards and horses. Three weeks go by. Sara opens her school, and James finds a great many reasons to mend its door.\n\nIt is Saturday. You have time to visit the town. Choose a place, or walk to supper when you are ready.",
    "choices": [
     {
+     "label": "Visit a place in town",
+     "to": "c2_visit",
+     "say": "",
+     "skip_empty": true
+    },
+    {
+     "label": "Go to the general store",
+     "to": "store1",
+     "say": ""
+    },
+    {
+     "label": "Walk to supper together",
+     "to": "supper",
+     "say": ""
+    }
+   ],
+   "sound": "town",
+   "extra": []
+  },
+  "c2_visit": {
+   "kind": "story",
+   "title": "A Place in Town",
+   "art": "town",
+   "text": "Choose a place in Mercy Creek.",
+   "choices": [
+    {
      "label": "Visit the chapel",
      "to": "t_chapel",
      "say": "",
@@ -232,14 +258,8 @@ const STORY = {
      "once": true
     },
     {
-     "label": "Go to the general store",
-     "to": "store1",
-     "say": "",
-     "leave": true
-    },
-    {
-     "label": "Walk to supper together",
-     "to": "supper",
+     "label": "Go back to the town square",
+     "to": "c2",
      "say": "",
      "leave": true
     }
@@ -392,20 +412,39 @@ const STORY = {
      "item": "cake"
     },
     {
+     "label": "Go to the counter by the door, for hymn pages and the way out",
+     "to": "store1b",
+     "say": ""
+    }
+   ],
+   "sound": "door",
+   "extra": []
+  },
+  "store1b": {
+   "kind": "story",
+   "title": "The General Store",
+   "art": "town",
+   "text": "\"Morning, Miss Sara. Morning, James,\" says Mister Ortega, the storekeeper. \"What will it be?\"",
+   "choices": [
+    {
      "label": "Buy a hymn page for 2 dollars",
-     "to": "store1",
+     "to": "store1b",
      "say": "He adds a fresh hymn page to your bag.",
      "cost": 2,
      "item": "hymn"
     },
     {
+     "label": "Go back to the bandages and honey cakes",
+     "to": "store1",
+     "say": ""
+    },
+    {
      "label": "Leave the store",
      "to": "c2",
-     "say": "",
-     "leave": true
+     "say": ""
     }
    ],
-   "sound": "door",
+   "sound": null,
    "extra": []
   },
   "store2": {
@@ -429,20 +468,39 @@ const STORY = {
      "item": "cake"
     },
     {
+     "label": "Go to the counter by the door, for hymn pages and the way out",
+     "to": "store2b",
+     "say": ""
+    }
+   ],
+   "sound": "door",
+   "extra": []
+  },
+  "store2b": {
+   "kind": "story",
+   "title": "The General Store",
+   "art": "town",
+   "text": "\"Morning, Miss Sara. Morning, James,\" says Mister Ortega, the storekeeper. \"What will it be?\"",
+   "choices": [
+    {
      "label": "Buy a hymn page for 2 dollars",
-     "to": "store2",
+     "to": "store2b",
      "say": "He adds a fresh hymn page to your bag.",
      "cost": 2,
      "item": "hymn"
     },
     {
+     "label": "Go back to the bandages and honey cakes",
+     "to": "store2",
+     "say": ""
+    },
+    {
      "label": "Leave the store",
      "to": "c4",
-     "say": "",
-     "leave": true
+     "say": ""
     }
    ],
-   "sound": "door",
+   "sound": null,
    "extra": []
   },
   "supper": {

@@ -119,10 +119,12 @@ class State:
     def key(self, node, i):
         return f"{node}:{i}"
 
-    def choices(self):
-        node = self["node"]
+    def choices(self, node=None):
+        node = node or self["node"]
         out = []
         for i, c in enumerate(SCENES[node].get("choices", ())):
+            if c.get("skip_empty") and not any(not d.get("leave") for _j, d in self.choices(c["to"])):
+                continue
             if c.get("need") and c["need"] not in self["flags"]:
                 continue
             if c.get("without") and c["without"] in self["flags"]:
@@ -133,11 +135,11 @@ class State:
         return out
 
     def menu(self):
-        """(answers, ways): the multiple choice, at most 3 answers, and the ways on
-        (like "Leave the store"), which are shown as their own buttons."""
+        """(answers, ways): the multiple choice and the ways back (like "Go back to
+        the town square"). Never more than 3 buttons in all."""
         shown = self.choices()
-        answers = [x for x in shown if not x[1].get("leave")][:3]
-        return answers, [x for x in shown if x[1].get("leave")]
+        ways = [x for x in shown if x[1].get("leave")]
+        return [x for x in shown if not x[1].get("leave")][:3 - len(ways)], ways
 
     def choose(self, i):
         """Take choice number i of the scene. Returns what happened."""
