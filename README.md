@@ -16,7 +16,7 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 
 ## Accessibility
 
-- Every choice in the story is a multiple choice with 3 answers. Each answer has a number key and a button.
+- Every choice in the story is a multiple choice with 3 answers, never more. Each answer has a number key and a button.
 - Works with screen readers such as Linda and Orca. Every button and setting is labeled. When no screen reader can read the game, it speaks with its own voice.
 - Sound effects, and "Amazing Grace" as the music. Every sound is also described in words.
 - Every picture has a full description, read after the story when the picture changes, or any time with P. Adjustable text size, and high contrast (yellow on black).

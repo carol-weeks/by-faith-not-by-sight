@@ -30,7 +30,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -40,7 +40,7 @@ DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size
 
 HELP = """By Faith, Not by Sight is a story you play by making choices.
 
-Each choice in the story is a multiple choice with 3 answers. Press 1, 2 or 3 to pick an answer. Some pages also have a button under the answers, such as Leave the store. It has the next number key. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
+Each choice in the story is a multiple choice with 3 answers, never more. Press 1, 2 or 3 to pick an answer. When you choose a place in town, there are 2 places and a button to go back to the town square. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
 
 Keys:
 R: repeat this page.
@@ -417,7 +417,7 @@ class Game(Gtk.ApplicationWindow):
         else:
             answers, ways = s.menu()
             opts = [(c["label"], lambda i=i: self.choose(i)) for i, c in answers + ways]
-            mc = len(answers)
+            mc = len(opts)   # the way back is one of the answers too
             if sc.get("ending"):
                 opts, mc = [("Go to the title page", self.title_page)], 0
             self.show_page(sc["title"], (before + "\n\n" if before else "") + text, opts, sc["art"], sc["sound"], sc.get("music", False), mc=mc)

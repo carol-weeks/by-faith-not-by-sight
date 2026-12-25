@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), native = window.AppNative || null;
 const NAME = "By Faith, Not by Sight";
 const HELP = `By Faith, Not by Sight is a story you play by making choices.
 
-Each page has the story first, and then your choices as buttons. Each choice in the story is a multiple choice with 3 answers. Some pages also have a button under the answers, such as Leave the store. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
+Each page has the story first, and then your choices as buttons. Each choice in the story is a multiple choice with 3 answers, never more. When you choose a place in town, there are 2 places and a button to go back to the town square. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
 
 The buttons at the bottom of every page save your story in one of three places, repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
@@ -189,7 +189,7 @@ function go(before = "", newTries = 0) {
   } else if (sc.kind === "cave") { cave = new Cave(sc.steps); cavePage(before); }
   else {
     const [answers, ways] = state.menu();
-    show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music, mc: sc.ending ? 0 : answers.length,
+    show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music, mc: sc.ending ? 0 : answers.length + ways.length,
       options: sc.ending ? [["Go to the title page", titlePage]] : [...answers, ...ways].map(([i, c]) => [c.label, () => go(state.choose(i))]) });
   }
 }
