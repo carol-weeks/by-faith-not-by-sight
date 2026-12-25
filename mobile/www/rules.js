@@ -116,6 +116,22 @@ class Battle {
     for (const [k, [name, what]] of Object.entries(ITEMS)) if (this.s.items[k]) out.push([k, `Use a ${name.toLowerCase()}, which ${what}. You have ${this.s.items[k]}`]);
     return out;
   }
+  // A short name for an action, for the More button.
+  short(a) { return ({ strike: "Strike", listen: "Listen", peace: "Speak peace", guard: "Guard", pray: "Pray", sing: "Sing a hymn", miracle: "Amazing Grace" })[a] || "Use a " + ITEMS[a][0].toLowerCase(); }
+  // The actions in pages, so a turn never shows more than 3 choices (same as bf_rules.py).
+  pages() {
+    let acts = this.actions();
+    acts = [...acts.filter(a => a[0] === "strike"), ...acts.filter(a => a[0] === "peace"), ...acts.filter(a => a[0] !== "strike" && a[0] !== "peace")];
+    if (acts.length <= 3) return [acts];
+    const out = []; for (let i = 0; i < acts.length; i += 2) out.push(acts.slice(i, i + 2)); return out;
+  }
+  // [[kind, value, words]] for one page, 3 at most: kind "act" (an action) or "page" (the page it opens).
+  menuPage(page = 0) {
+    const pages = this.pages(); page %= pages.length;
+    const out = pages[page].map(([a, t]) => ["act", a, t]);
+    if (pages.length > 1) { const nxt = (page + 1) % pages.length; out.push(["page", nxt, (nxt === 0 ? "Back to the first choices: " : "More: ") + pages[nxt].map(([a]) => this.short(a)).join(" and ")]); }
+    return out;
+  }
   act(a) {
     const who = this.actor, s = this.s, out = [], f = this.name;
     if (this.tied.delete(who)) out.push([`${who} shakes off the rope.`, null]);

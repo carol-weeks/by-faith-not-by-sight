@@ -10,6 +10,7 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 
 - 45 scenes, about 100 choices, six outlaws and four endings.
 - Win each battle by fighting **or** by making peace. Outlaws you make peace with may help you later.
+- Every page shows 3 choices at most, battles too: Strike and Speak peace come first, and More opens the next actions.
 - A maze you find your way through by listening.
 - You can't lose: Sara and James can always rise and try again. Three difficulty levels.
 - The game saves by itself after every scene, and you can keep three more saved stories.
