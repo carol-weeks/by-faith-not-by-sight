@@ -30,7 +30,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -54,6 +54,7 @@ F2: settings, for the voice, sounds, text size and colors.
 S or Control S: save your story in one of three places. Control N: go to the title page. Control Q: quit.
 
 Battles: Sara and James take turns, and then the outlaw moves. There are two ways to win. Bring the outlaw's strength down to nothing with your cane and staff, or bring the outlaw's anger down to nothing by speaking peace. Outlaws you make peace with may help you later.
+Each turn shows 3 choices at most. Strike and Speak peace come first. The last choice, More, says which actions are on the next page, like More: Listen and Guard. The last page has Back to the first choices.
 
 Listen to learn what an outlaw will do next. If the outlaw will charge, guard. If the outlaw is having second thoughts, speak peace. Praying gives you grace, and grace lets you sing hymns that heal, or pray the great prayer, Amazing Grace.
 
@@ -434,11 +435,18 @@ class Game(Gtk.ApplicationWindow):
         f = FOES[sc["foe"]]
         self.battle_page((before + "\n\n" if before else "") + f"{sc['text']} You face {f['name']}, {f['about']}", sc["sound"])
 
-    def battle_page(self, text, sound=None):
+    def battle_page(self, text, sound=None, page=0):
+        """One turn of a battle: never more than 3 choices. More opens the next page."""
         b = self.battle
         sc = SCENES[self.state["node"]]
-        opts = [(lab, lambda a=a: self.act(a)) for a, lab in b.actions()]
-        self.show_page(f"{b.actor}'s turn", f"{text}\n\n{b.status()}\n\nWhat will {b.actor} do?", opts, sc["art"], sound)
+        opts = []
+        for kind, val, lab in b.menu_page(page):
+            if kind == "act":
+                opts.append((lab, lambda a=val: self.act(a)))
+            else:
+                opts.append((lab, lambda p=val: self.battle_page("", page=p)))
+        title = f"{b.actor}'s turn" + (", more choices" if page else "")
+        self.show_page(title, (f"{text}\n\n" if text else "") + f"{b.status()}\n\nWhat will {b.actor} do?", opts, sc["art"], sound, mc=len(opts))
 
     def act(self, action):
         b = self.battle

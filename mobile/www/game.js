@@ -193,9 +193,11 @@ function go(before = "", newTries = 0) {
       options: sc.ending ? [["Go to the title page", titlePage]] : [...answers, ...ways].map(([i, c]) => [c.label, () => go(state.choose(i))]) });
   }
 }
-function battlePage(text, sound) {
-  show({ title: `${battle.actor}'s turn`, text: `${text}\n\n${battle.status()}\n\nWhat will ${battle.actor} do?`, art: STORY.SCENES[state.node].art, sound,
-    options: battle.actions().map(([a, t]) => [t, () => act(a)]) });
+// One turn of a battle: never more than 3 choices. More opens the next page.
+function battlePage(text, sound, page = 0) {
+  const options = battle.menuPage(page).map(([kind, v, t]) => [t, kind === "act" ? () => act(v) : () => battlePage("", null, v)]);
+  show({ title: `${battle.actor}'s turn${page ? ", more choices" : ""}`, text: `${text ? text + "\n\n" : ""}${battle.status()}\n\nWhat will ${battle.actor} do?`, art: STORY.SCENES[state.node].art, sound,
+    mc: options.length, options });
 }
 function act(a) {
   const results = battle.act(a), text = results.map(r => r[0]).join(" "), b = battle;

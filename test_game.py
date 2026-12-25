@@ -18,6 +18,21 @@ def policy(b, rng, style):
     return style
 
 
+def reach(b, action):
+    """Walk the battle pages like a player until the action shows up.
+    Every page has 3 choices at most, and every action can be reached."""
+    page = 0
+    for _ in range(10):
+        menu = b.menu_page(page)
+        assert 1 <= len(menu) <= 3, f"{len(menu)} choices on a battle page"
+        if any(k == "act" and v == action for k, v, _w in menu):
+            return action
+        nxt = [v for k, v, _w in menu if k == "page"]
+        assert nxt, f"{action} cannot be reached"
+        page = nxt[0]
+    raise AssertionError(f"{action} is too far away")
+
+
 def play(rng, style, diff):
     s = State(diff)
     losses, fights, seen = Counter(), Counter(), set()
@@ -36,7 +51,7 @@ def play(rng, style, diff):
                 n = 0
                 while not b.result:
                     assert b.actor
-                    b.act(policy(b, rng, style))
+                    b.act(reach(b, policy(b, rng, style)))
                     n += 1
                     if n > 400:
                         break

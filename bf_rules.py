@@ -248,6 +248,36 @@ class Battle:
                 out.append((k, f"Use a {name.lower()}, which {what}. You have {self.s['items'][k]}"))
         return out
 
+    SHORT = {"strike": "Strike", "listen": "Listen", "peace": "Speak peace", "guard": "Guard",
+             "pray": "Pray", "sing": "Sing a hymn", "miracle": "Amazing Grace"}
+
+    def short(self, action):
+        """A short name for an action, for the More button."""
+        return self.SHORT.get(action) or "Use a " + ITEMS[action][0].lower()
+
+    def pages(self):
+        """The actions in pages, so a turn never shows more than 3 choices.
+        Up to 3 actions fit on one page. Otherwise each page has 2 actions and a
+        More button; Strike and Speak peace always come first."""
+        acts = self.actions()
+        acts = ([a for a in acts if a[0] == "strike"] + [a for a in acts if a[0] == "peace"]
+                + [a for a in acts if a[0] not in ("strike", "peace")])
+        if len(acts) <= 3:
+            return [acts]
+        return [acts[i:i + 2] for i in range(0, len(acts), 2)]
+
+    def menu_page(self, page=0):
+        """[(kind, value, words)] for one page, 3 at most. kind is "act" (value: the
+        action) or "page" (value: the page it opens)."""
+        pages = self.pages()
+        page %= len(pages)
+        out = [("act", a, words) for a, words in pages[page]]
+        if len(pages) > 1:
+            nxt = (page + 1) % len(pages)
+            names = " and ".join(self.short(a) for a, _w in pages[nxt])
+            out.append(("page", nxt, ("Back to the first choices: " if nxt == 0 else "More: ") + names))
+        return out
+
     def act(self, action):
         """Do one action. Returns [(text, sound)]."""
         who, s, out = self.actor, self.s, []
