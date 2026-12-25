@@ -24,7 +24,7 @@ for (const diff of ["gentle", "normal", "brave"]) for (const style of ["strike",
         }
       } else if (sc.kind === "cave") { const c = new Cave(sc.steps); while (c.left) { check(c.text.split("chuckles").length === 2, "cave"); c.go(oneOf(["left", "ahead", "right"])); } s.node = sc.win; }
       else if (sc.ending) { for (const f of ["married", "tanya", "james3"]) check(s.has(f), f); const e = s.ending()[0]; ends[e] = (ends[e] || 0) + 1; break; }
-      else { const o = s.choices(); check(o.length, s.node); s.choose(oneOf(o)[0]); }
+      else { const [a, w] = s.menu(); check(a.length === 3 || (s.node === "c2" && a.length < 3), "3 answers " + s.node); const o = [...a, ...w]; check(o.length, s.node); s.choose(oneOf(o)[0]); }
     }
   } report[diff + " " + style] = (losses / 150).toFixed(2) + " losses a game"; }
 check(seen.size === Object.keys(SCENES).length, "some scenes were not reached");

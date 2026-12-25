@@ -60,7 +60,11 @@ def play(rng, style, diff):
                 assert f in s["flags"], f
             return s, losses, fights, seen
         else:
-            opts = s.choices()
+            answers, ways = s.menu()
+            # every story choice is a multiple choice with 3 answers; only the
+            # town square runs short, after most of its places are visited
+            assert len(answers) == 3 or (node == "c2" and len(answers) < 3), (node, len(answers))
+            opts = answers + ways
             assert 1 <= len(opts) <= 9, node
             s.choose(rng.choice(opts)[0])
     raise AssertionError("never finished")
@@ -79,6 +83,10 @@ def main():
                 ends[s.ending()[0]] += 1
             print(f"{diff:7} {style:7}", {k: f"{fights[k]/n:.0f} turns, {loss[k]/n:.2f} losses" for k in FOES})
     print("endings", dict(ends))
+    for k, sc in SCENES.items():
+        if sc["kind"] == "story" and not sc.get("ending"):
+            n = sum(not c.get("leave") for c in sc["choices"])
+            assert n == 3 or (k == "c2" and n == 4), (k, n)
     assert allseen == set(SCENES), set(SCENES) - allseen
     assert set(ends) == {v[0] for v in ENDINGS.values()}, "an ending cannot be reached"
     for bad in ("", "[]", "{}", '{"node":"start"}', State().dumps().replace('"start"', '"nowhere"')):

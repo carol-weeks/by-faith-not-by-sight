@@ -30,7 +30,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -40,7 +40,7 @@ DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size
 
 HELP = """By Faith, Not by Sight is a story you play by making choices.
 
-Press a number key to make a choice. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
+Each choice in the story is a multiple choice with 3 answers. Press 1, 2 or 3 to pick an answer. Some pages also have a button under the answers, such as Leave the store. It has the next number key. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
 
 Keys:
 R: repeat this page.
@@ -109,6 +109,11 @@ def write_file(path, text):
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(path + ".tmp", path)
+
+
+def spoken_end(words):
+    """Words with one full stop at the end, also when they end in a quote."""
+    return words if words.endswith(('."', '?"', '!"')) else words.rstrip('.') + '.'
 
 
 class Game(Gtk.ApplicationWindow):
@@ -205,7 +210,8 @@ class Game(Gtk.ApplicationWindow):
     # ------------------------------------------------------------- pages
     building = False
 
-    def show_page(self, title, text, options, art=None, sound=None, music=False, quiet=False):
+    def show_page(self, title, text, options, art=None, sound=None, music=False, quiet=False, mc=0):
+        """mc: how many of the options, from the first, are answers of a multiple choice."""
         """Show a page. options: [(label, function)]."""
         if not quiet:
             self.page = (title, text, options, art)
@@ -220,8 +226,15 @@ class Game(Gtk.ApplicationWindow):
         self.picture.queue_draw()
         acc = self.picture.get_accessible()
         acc.set_name("Picture: " + bf_art.ART[self.art][3])
-        choices = " ".join(f"{i}: {lab.rstrip('.')}." for i, (lab, _f) in enumerate(options, 1))
-        self.spoken = f"{title}. {text}\n\n{'Choices. ' + choices if len(options) > 1 else choices}"
+        choices = " ".join(f"{i}: {spoken_end(lab)}" for i, (lab, _f) in enumerate(options, 1))
+        if mc:
+            ways = " ".join(f"{i}: {spoken_end(lab)}" for i, (lab, _f) in enumerate(options[mc:], mc + 1))
+            choices = (f"Multiple choice. Pick 1 of {mc}. "
+                       + " ".join(f"{i}: {spoken_end(lab)}" for i, (lab, _f) in enumerate(options[:mc], 1))
+                       + (f" Or {ways}" if ways else ""))
+        elif len(options) > 1:
+            choices = "Choices. " + choices
+        self.spoken = f"{title}. {text}\n\n{choices}"
         self.building = True
         self.set_title(APP_NAME if title == APP_NAME else f"{title} - {APP_NAME}")
         # a new box each time, so a screen reader reads the new page when it gets the focus
@@ -238,14 +251,26 @@ class Game(Gtk.ApplicationWindow):
         story.get_accessible().set_name(self.spoken)
         box.pack_start(story, False, False, 0)
         choices_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        label(choices_box, "Choices")
+        label(choices_box, f"Multiple choice. Pick 1 of {mc}." if mc else "Choices")
         box.pack_start(choices_box, False, False, 0)
+        if mc:
+            mc_head = Gtk.Label(label=f"Multiple choice. Pick 1 of {mc}:", xalign=0, wrap=True)
+            mc_head.get_style_context().add_class("story")
+            choices_box.pack_start(mc_head, False, False, 0)
         for i, (lab, fn) in enumerate(options, 1):
+            if mc and i == mc + 1:
+                choices_box.pack_start(Gtk.Label(label="Or:", xalign=0), False, False, 0)
             num = f"{i}. " if i <= 9 else ""
             b = Gtk.Button()
             lw = Gtk.Label(label=num + lab, xalign=0, wrap=True)
             b.add(lw)
-            label(b, num + lab, f"Choice {i} of {len(options)}." if len(options) > 1 else "")
+            if mc and i <= mc:
+                about = f"Answer {i} of {mc}."
+            elif mc:
+                about = ""
+            else:
+                about = f"Choice {i} of {len(options)}." if len(options) > 1 else ""
+            label(b, num + lab, about)
             b.get_style_context().add_class("choice")
             b.connect("clicked", lambda _b, k=i - 1: self.pick(k))
             b.connect("focus-in-event", self.on_focus)
@@ -390,10 +415,12 @@ class Game(Gtk.ApplicationWindow):
             self.cave = Cave(sc["steps"])
             self.cave_page(before)
         else:
-            opts = [(c["label"], lambda i=i: self.choose(i)) for i, c in s.choices()]
+            answers, ways = s.menu()
+            opts = [(c["label"], lambda i=i: self.choose(i)) for i, c in answers + ways]
+            mc = len(answers)
             if sc.get("ending"):
-                opts = [("Go to the title page", self.title_page)]
-            self.show_page(sc["title"], (before + "\n\n" if before else "") + text, opts, sc["art"], sc["sound"], sc.get("music", False))
+                opts, mc = [("Go to the title page", self.title_page)], 0
+            self.show_page(sc["title"], (before + "\n\n" if before else "") + text, opts, sc["art"], sc["sound"], sc.get("music", False), mc=mc)
 
     def choose(self, i):
         self.go(self.state.choose(i))

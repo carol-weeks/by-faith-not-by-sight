@@ -132,6 +132,13 @@ class State:
             out.append((i, c))
         return out
 
+    def menu(self):
+        """(answers, ways): the multiple choice, at most 3 answers, and the ways on
+        (like "Leave the store"), which are shown as their own buttons."""
+        shown = self.choices()
+        answers = [x for x in shown if not x[1].get("leave")][:3]
+        return answers, [x for x in shown if x[1].get("leave")]
+
     def choose(self, i):
         """Take choice number i of the scene. Returns what happened."""
         node = self["node"]
