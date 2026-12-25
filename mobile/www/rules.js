@@ -47,14 +47,15 @@ class State {
     if (sc.ending) { const [name, para] = this.ending(); out = out.replace("{ending}", `Your ending: ${name}. ${para}`); }
     return out;
   }
-  choices() {
-    return (SCENES[this.node].choices || []).map((c, i) => [i, c]).filter(([i, c]) =>
-      !(c.need && !this.has(c.need)) && !(c.without && this.has(c.without)) && !(c.once && this.used.includes(this.node + ":" + i)));
+  choices(node = this.node) {
+    return (SCENES[node].choices || []).map((c, i) => [i, c]).filter(([i, c]) =>
+      !(c.skip_empty && !this.choices(c.to).some(([, d]) => !d.leave)) &&
+      !(c.need && !this.has(c.need)) && !(c.without && this.has(c.without)) && !(c.once && this.used.includes(node + ":" + i)));
   }
-  // the multiple choice (at most 3 answers) and the ways on, like "Leave the store"
+  // the multiple choice and the ways back; never more than 3 buttons in all
   menu() {
-    const shown = this.choices();
-    return [shown.filter(([, c]) => !c.leave).slice(0, 3), shown.filter(([, c]) => c.leave)];
+    const shown = this.choices(), ways = shown.filter(([, c]) => c.leave);
+    return [shown.filter(([, c]) => !c.leave).slice(0, 3 - ways.length), ways];
   }
   choose(i) {
     const node = this.node, c = SCENES[node].choices[i], out = [], gains = [];

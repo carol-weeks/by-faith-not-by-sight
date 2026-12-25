@@ -61,9 +61,9 @@ def play(rng, style, diff):
             return s, losses, fights, seen
         else:
             answers, ways = s.menu()
-            # every story choice is a multiple choice with 3 answers; only the
-            # town square runs short, after most of its places are visited
-            assert len(answers) == 3 or (node == "c2" and len(answers) < 3), (node, len(answers))
+            # every story page has 3 buttons, never more; only the places in
+            # town run short, after most of them are visited
+            assert len(answers) + len(ways) == 3 or (node in ("c2", "c2_visit") and len(answers) + len(ways) < 3), (node, len(answers), len(ways))
             opts = answers + ways
             assert 1 <= len(opts) <= 9, node
             s.choose(rng.choice(opts)[0])
@@ -86,7 +86,7 @@ def main():
     for k, sc in SCENES.items():
         if sc["kind"] == "story" and not sc.get("ending"):
             n = sum(not c.get("leave") for c in sc["choices"])
-            assert n == 3 or (k == "c2" and n == 4), (k, n)
+            assert n == 3 or (k == "c2_visit" and n == 4), (k, n)
     assert allseen == set(SCENES), set(SCENES) - allseen
     assert set(ends) == {v[0] for v in ENDINGS.values()}, "an ending cannot be reached"
     for bad in ("", "[]", "{}", '{"node":"start"}', State().dumps().replace('"start"', '"nowhere"')):

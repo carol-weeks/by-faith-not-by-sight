@@ -5,8 +5,9 @@ S() adds a scene, B() adds a battle. C() is one choice. Extra words on a choice:
   item: an item to receive      flag: something to remember
   need / without: only offered with / without that flag
   once: offered one time only   cost: price in dollars
-  leave: a way on (like leaving the store), shown as its own button under the
-         multiple choice. Every other choice is one of exactly 3 answers.
+  leave: a way back, shown as its own button under the answers. A page never
+         shows more than 3 buttons: answers make up the rest.
+  skip_empty: not offered when the scene it leads to has no answers left
 Bible verses are from the King James Version.
 Copyright (C) 2026 carol. GNU AGPL version 3 or later.
 """
@@ -142,12 +143,19 @@ Mercy Creek smells of bread, pine boards and horses. Three weeks go by. Sara ope
 
 It is Saturday. You have time to visit the town. Choose a place, or walk to supper when you are ready.
 """,
+  C("Visit a place in town", "c2_visit", skip_empty=True),
+  C("Go to the general store", "store1"),
+  C("Walk to supper together", "supper"), sound="town")
+
+# two places at a time, and the way back; places you have visited are not offered again
+S("c2_visit", "A Place in Town", "town", """
+Choose a place in Mercy Creek.
+""",
   C("Visit the chapel", "t_chapel", once=True),
   C("Visit James's harness shop", "t_shop", once=True),
   C("Visit Sara's school", "t_school", once=True),
   C("Visit the widow Abigail, who is ill", "t_widow", once=True),
-  C("Go to the general store", "store1", leave=True),
-  C("Walk to supper together", "supper", leave=True), sound="town")
+  C("Go back to the town square", "c2", leave=True), sound="town")
 
 S("t_chapel", "The Chapel", "chapel", """
 The chapel is cool and quiet. James shows Sara the doorpost, where his father carved words deep enough for a blind son to read.
@@ -193,8 +201,13 @@ for _n, _back in (("1", "c2"), ("2", "c4")):
 """,
       C("Buy a bandage for 2 dollars", "store" + _n, "He puts a bandage in your hand.", cost=2, item="bandage"),
       C("Buy a honey cake for 3 dollars", "store" + _n, "The honey cake is still warm.", cost=3, item="cake"),
-      C("Buy a hymn page for 2 dollars", "store" + _n, "He adds a fresh hymn page to your bag.", cost=2, item="hymn"),
-      C("Leave the store", _back, leave=True), sound="door")
+      C("Go to the counter by the door, for hymn pages and the way out", "store" + _n + "b"), sound="door")
+    S("store" + _n + "b", "The General Store", "town", """
+"Morning, Miss Sara. Morning, James," says Mister Ortega, the storekeeper. "What will it be?"
+""",
+      C("Buy a hymn page for 2 dollars", "store" + _n + "b", "He adds a fresh hymn page to your bag.", cost=2, item="hymn"),
+      C("Go back to the bandages and honey cakes", "store" + _n),
+      C("Leave the store", _back))
 
 S("supper", "Eleven Years", "home", """
 Supper is stew and corn bread at the boarding house. Afterward they sit on the porch, and the crickets sing.
