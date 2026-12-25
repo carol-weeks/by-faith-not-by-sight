@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), native = window.AppNative || null;
 const NAME = "By Faith, Not by Sight";
 const HELP = `By Faith, Not by Sight is a story you play by making choices.
 
-Each page has the story first, and then your choices as buttons. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
+Each page has the story first, and then your choices as buttons. Each choice in the story is a multiple choice with 3 answers. Some pages also have a button under the answers, such as Leave the store. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
 
 The buttons at the bottom of every page save your story in one of three places, repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
@@ -78,17 +78,25 @@ function show(p) {
   side = !!p.side;
   const pic = $("picture");
   pic.src = `pictures/${art}.png`; pic.alt = "Picture: " + STORY.PICTURES[art];
-  const n = p.options.length, words = `${p.title}. ${p.text}`;
-  spoken = words + "\n\n" + (n > 1 ? "Choices. " : "") + p.options.map(([t], i) => `${i + 1}: ${t.replace(/\.$/, "")}.`).join(" ");
+  const n = p.options.length, words = `${p.title}. ${p.text}`, mc = p.mc || 0;
+  const said = (list, from) => list.map(([t], i) => `${i + from}: ${/[.?!]"$/.test(t) ? t : t.replace(/\.$/, "") + "."}`).join(" ");
+  spoken = words + "\n\n" + (mc ? `Multiple choice. Pick 1 of ${mc}. ${said(p.options.slice(0, mc), 1)}`
+    + (n > mc ? " Or " + said(p.options.slice(mc), mc + 1) : "") : (n > 1 ? "Choices. " : "") + said(p.options, 1));
   const main = $("main"), old = [...main.children];
   // TalkBack reads all of this when it gets the focus; swiping moves through the pieces
   const story = make("div", { className: "story", tabIndex: -1 }, make("h1", { textContent: p.title }), ...p.text.split("\n\n").map(t => make("p", { textContent: t })));
   story.setAttribute("role", "group");
-  story.setAttribute("aria-label", `${words} ${n > 1 ? n + " choices follow." : ""}`);
+  story.setAttribute("aria-label", `${words} ${mc ? `Multiple choice follows. Pick 1 of ${mc}.` : n > 1 ? n + " choices follow." : ""}`);
   main.append(story, ...(p.extra || []));
   let done = false;                          // one tap, one choice
   const list = make("div", {});
-  for (const [t, fn] of p.options) list.append(button(t, () => { if (done) return; done = true; hush(); play("click"); fn(); }));
+  if (mc) { list.setAttribute("role", "group"); list.setAttribute("aria-label", `Multiple choice. Pick 1 of ${mc}.`); list.append(make("p", { textContent: `Multiple choice. Pick 1 of ${mc}:` })); }
+  p.options.forEach(([t, fn], i) => {
+    if (mc && i === mc) list.append(make("p", { textContent: "Or:" }));
+    const b = button(mc && i < mc ? `${i + 1}. ${t}` : t, () => { if (done) return; done = true; hush(); play("click"); fn(); });
+    if (mc && i < mc) b.setAttribute("aria-label", `${t}. Answer ${i + 1} of ${mc}.`);
+    list.append(b);
+  });
   main.append(list);
   // move the focus first and clear the old page after, or TalkBack loses its place
   story.focus({ preventScroll: true });
@@ -179,8 +187,11 @@ function go(before = "", newTries = 0) {
     const f = STORY.FOES[sc.foe];
     battlePage(after(before, `${sc.text} You face ${f.name}, ${f.about}`), sc.sound);
   } else if (sc.kind === "cave") { cave = new Cave(sc.steps); cavePage(before); }
-  else show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music,
-    options: sc.ending ? [["Go to the title page", titlePage]] : state.choices().map(([i, c]) => [c.label, () => go(state.choose(i))]) });
+  else {
+    const [answers, ways] = state.menu();
+    show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music, mc: sc.ending ? 0 : answers.length,
+      options: sc.ending ? [["Go to the title page", titlePage]] : [...answers, ...ways].map(([i, c]) => [c.label, () => go(state.choose(i))]) });
+  }
 }
 function battlePage(text, sound) {
   show({ title: `${battle.actor}'s turn`, text: `${text}\n\n${battle.status()}\n\nWhat will ${battle.actor} do?`, art: STORY.SCENES[state.node].art, sound,

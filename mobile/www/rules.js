@@ -51,6 +51,11 @@ class State {
     return (SCENES[this.node].choices || []).map((c, i) => [i, c]).filter(([i, c]) =>
       !(c.need && !this.has(c.need)) && !(c.without && this.has(c.without)) && !(c.once && this.used.includes(this.node + ":" + i)));
   }
+  // the multiple choice (at most 3 answers) and the ways on, like "Leave the store"
+  menu() {
+    const shown = this.choices();
+    return [shown.filter(([, c]) => !c.leave).slice(0, 3), shown.filter(([, c]) => c.leave)];
+  }
   choose(i) {
     const node = this.node, c = SCENES[node].choices[i], out = [], gains = [];
     if (this.money < (c.cost || 0)) return `That costs ${c.cost} dollars, and you have ${this.money}.`;

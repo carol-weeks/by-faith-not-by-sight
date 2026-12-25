@@ -19,6 +19,12 @@ const STORY = {
      "to": "j1",
      "say": "",
      "flag": "began_james"
+    },
+    {
+     "label": "Follow Gideon the mule",
+     "to": "j1",
+     "say": "Gideon knows the way to Mercy Creek better than anybody. You fall in beside him, and beside James.",
+     "flag": "began_james"
     }
    ],
    "sound": "wind",
@@ -228,12 +234,14 @@ const STORY = {
     {
      "label": "Go to the general store",
      "to": "store1",
-     "say": ""
+     "say": "",
+     "leave": true
     },
     {
      "label": "Walk to supper together",
      "to": "supper",
-     "say": ""
+     "say": "",
+     "leave": true
     }
    ],
    "sound": "town",
@@ -393,7 +401,8 @@ const STORY = {
     {
      "label": "Leave the store",
      "to": "c2",
-     "say": ""
+     "say": "",
+     "leave": true
     }
    ],
    "sound": "door",
@@ -429,7 +438,8 @@ const STORY = {
     {
      "label": "Leave the store",
      "to": "c4",
-     "say": ""
+     "say": "",
+     "leave": true
     }
    ],
    "sound": "door",
@@ -661,6 +671,13 @@ const STORY = {
      "label": "Set out on the trail",
      "to": "camp",
      "say": ""
+    },
+    {
+     "label": "Pray at the chapel before you go",
+     "to": "camp",
+     "say": "James rests his hand on his father's carving. \"I will bring the blind by a way that they knew not.\" Then they set out.",
+     "faith": 1,
+     "grace": 2
     }
    ],
    "sound": "town",
@@ -737,6 +754,19 @@ const STORY = {
      "label": "Go in",
      "to": "cave",
      "say": ""
+    },
+    {
+     "label": "Pray, and then go in",
+     "to": "cave",
+     "say": "\"Thy word is a lamp unto my feet,\" Sara prays, \"and a light unto my path.\"",
+     "faith": 1,
+     "grace": 2
+    },
+    {
+     "label": "Listen at the entrance, and then go in",
+     "to": "cave",
+     "say": "Far inside, water runs over stone. Sara smiles. \"There it is.\"",
+     "wisdom": 1
     }
    ],
    "sound": "drip",
@@ -931,6 +961,18 @@ const STORY = {
      "label": "Go with him to the spring",
      "to": "propose",
      "say": ""
+    },
+    {
+     "label": "Take his arm and lead the way",
+     "to": "propose",
+     "say": "\"Come along, James,\" Sara says, and takes his arm. The hat stops turning.",
+     "courage": 1
+    },
+    {
+     "label": "Wait, and let him find the words",
+     "to": "propose",
+     "say": "Sara waits. At last James says, \"Will you walk with me to the spring?\"",
+     "wisdom": 1
     }
    ],
    "sound": "fiddle",
@@ -1009,6 +1051,22 @@ const STORY = {
      "label": "Begin your life together",
      "to": "c7",
      "say": "",
+     "heal": 50,
+     "grace": 5
+    },
+    {
+     "label": "Ring the bell at the gate together",
+     "to": "c7",
+     "say": "The bell rings out over Mercy Creek. It is a sound they will love all their lives.",
+     "love": 1,
+     "heal": 50,
+     "grace": 5
+    },
+    {
+     "label": "Thank God for bringing you together",
+     "to": "c7",
+     "say": "\"I will bring the blind by a way that they knew not,\" James says softly. \"And He did.\"",
+     "faith": 1,
      "heal": 50,
      "grace": 5
     }
@@ -1121,6 +1179,12 @@ const STORY = {
      "to": "b_amos",
      "say": "\"We prayed for Silas every night,\" Sara calls. The boots stop in the mud.",
      "love": 3
+    },
+    {
+     "label": "Listen to the rain, and find where he stands",
+     "to": "b_amos",
+     "say": "The rain drums on a hat brim. \"By the gate,\" James whispers. \"Alone.\"",
+     "wisdom": 2
     }
    ],
    "sound": "thunder",
@@ -1157,6 +1221,16 @@ const STORY = {
      "label": "\"By Faith, Not by Sight.\"",
      "to": "end",
      "say": ""
+    },
+    {
+     "label": "\"A Threefold Cord.\"",
+     "to": "end",
+     "say": "\"That is a good name,\" says James. \"But I know a better one. By Faith, Not by Sight.\""
+    },
+    {
+     "label": "\"The Bell at the Gate.\"",
+     "to": "end",
+     "say": "\"I like that,\" says James. \"But let us call it what we have always walked by. By Faith, Not by Sight.\""
     }
    ],
    "sound": "birds",
