@@ -162,8 +162,8 @@ function miniStart(key, short, a, p = null) {
   if (short === null) { while (!mini.over) mini.pick(roll(0, 2)); miniEnd(""); } else miniTurn("");
 }
 function miniTurn(before) {
-  const m = mini, where = !["tune", "seek", "maze"].includes(m.type) ? `${m.at + 1} of ${m.total}. ` : "";
-  show({ title: m.spec.name, text: after(before, where + m.text), art: m.art, mc: 3, wait: m.sounds.length ? 700 + 650 * m.sounds.length : 450, options: m.options.map((o, i) => [o, () => miniPick(i)]) });
+  const m = mini, where = !["tune", "seek", "maze", "match"].includes(m.type) ? `${m.at + 1} of ${m.total}. ` : "";
+  show({ title: m.spec.name, text: after(before, where + m.text), art: m.art, mc: m.options.length, wait: m.sounds.length ? 700 + 650 * m.sounds.length : 450, options: m.options.map((o, i) => [o, () => miniPick(i)]) });
   turnSounds(450);
 }
 // the sounds of this turn, one after another
