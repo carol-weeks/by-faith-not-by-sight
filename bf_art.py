@@ -1,5 +1,5 @@
 """The pictures, drawn with Cairo. Each has a description for people who can't see it.
-Copyright (C) 2026 carol. GNU AGPL version 3 or later.
+Copyright (C) 2026 Carol and Josh (jhdrummer3). GNU AGPL version 3 or later.
 """
 import math
 import random
@@ -17,6 +17,10 @@ ART = {
     "home": ((.95, .62, .45), (1, .88, .68), (.45, .55, .30), "A little brown house stands beside a blue stream, with warm yellow light in its windows. The sky glows peach and orange with sunset. Sara, in her purple dress, and James, in his brown coat and tall hat, stand together in the yard with their white canes."),
     "storm": ((.06, .07, .12), (.24, .26, .34), (.10, .13, .10), "A thunderstorm at night. Rain slants across a dark gray sky, and a jagged yellow bolt of lightning strikes down on the right. The little house is dark, except for its glowing yellow windows. Sara and James stand outside in the rain, side by side, with their white canes."),
     "sunrise": ((.95, .55, .50), (1, .90, .55), (.35, .52, .30), "The sun rises between green hills, and the sky is pink and gold. There is a little brown house on the left, and a blue stream winds through the grass on the right. In the middle, Sara, in a purple dress, and James, in a brown coat and a tall hat, stand together with their white canes."),
+    "stream": ((.55, .60, .85), (1, .80, .60), (.34, .50, .30), "Evening beside a mountain stream. A wide blue stream runs across the green grass in front, and a silver fish leaps out of it. Dark pine trees stand on both sides, with mountains behind them under a pink and lavender sky. Sara and James stand side by side at the water, with their white canes."),
+    "dance": ((.06, .06, .20), (.30, .20, .40), (.45, .34, .24), "A dance at night. A string of glowing yellow, red and blue lanterns hangs across a deep purple sky full of stars. Behind are four dark houses with glowing yellow windows. In the middle, on the brown ground, stand Sara in her purple dress and James in his brown coat and tall hat, ready to dance."),
+    "kitchen": ((.80, .62, .42), (.90, .74, .54), (.50, .33, .20), "A warm kitchen with wooden walls. On the left a black iron stove glows orange, with a pot on top. On the right is a table with two round loaves of bread, and above it a window that shows a blue sky. Sara and James stand in the middle, side by side."),
+    "school": ((.86, .80, .66), (.94, .88, .74), (.55, .38, .24), "Inside the schoolhouse. A big dark green board on the wall has A B C written on it in white chalk. Rows of small wooden desks stand on both sides, with children's heads showing above them. Sara and James stand in the middle, between the desks."),
 }
 
 
@@ -91,14 +95,14 @@ def draw(cr, w, h, kind):
     cr.paint()
     s = h / 200
     r = random.Random(kind)
-    if kind in ("night", "camp", "mine"):
+    if kind in ("night", "camp", "mine", "dance"):
         for _ in range(0 if kind == "mine" else 90):
             disc(cr, r.uniform(0, w), r.uniform(0, g * .8), r.uniform(.6, 1.6) * s, 1, 1, .9)
     if kind == "night":
         disc(cr, w * .8, h * .2, 20 * s, .95, .95, .8)
     if kind in ("sunrise", "home", "prairie", "wedding", "town"):
         disc(cr, w * .5 if kind == "sunrise" else w * .85, g if kind == "sunrise" else h * .22, (55 if kind == "sunrise" else 18) * s, 1, .93, .6)
-    if kind not in ("mine", "fire"):
+    if kind not in ("mine", "fire", "kitchen", "school"):
         shade = [(a + b) / 2 * .8 for a, b in zip(bottom, ground)]
         for k in range(6):
             x = w * (k / 5)
@@ -119,6 +123,63 @@ def draw(cr, w, h, kind):
             x = w * .5 + (k - 7) * 10 * s
             t = r.uniform(30, 80) * s
             poly(cr, [(x - 8 * s, base - 60 * s), (x + r.uniform(-6, 6) * s, base - 60 * s - t), (x + 8 * s, base - 60 * s)], 1, r.uniform(.35, .8), .1)
+    elif kind == "stream":
+        for k in (.04, .13, .22, .78, .87, .96):
+            rect(cr, w * k - 3 * s, base - 14 * s, 6 * s, 16 * s, .30, .20, .14)
+            for j in range(3):
+                poly(cr, [(w * k - (24 - 6 * j) * s, base - (12 + 22 * j) * s), (w * k, base - (52 + 22 * j) * s), (w * k + (24 - 6 * j) * s, base - (12 + 22 * j) * s)], .10, .28 + .03 * j, .20)
+        cr.set_source_rgb(.38, .60, .85)
+        cr.move_to(0, h * .84)
+        cr.curve_to(w * .3, h * .78, w * .6, h * .92, w, h * .82)
+        cr.line_to(w, h)
+        cr.line_to(0, h)
+        cr.close_path()
+        cr.fill()
+        x, y = w * .70, h * .76
+        poly(cr, [(x - 16 * s, y), (x, y - 8 * s), (x + 14 * s, y), (x, y + 7 * s)], .88, .92, .96)
+        poly(cr, [(x - 14 * s, y), (x - 26 * s, y - 8 * s), (x - 24 * s, y + 8 * s)], .75, .82, .90)
+        disc(cr, x + 7 * s, y - 1.5 * s, 1.5 * s, 0, 0, 0)
+    elif kind == "dance":
+        for k in range(4):
+            house(cr, w * (.04 + .25 * k), base, 85 * s, 50 * s, (.14, .10, .16), (.09, .07, .12), True)
+        cr.set_source_rgb(.8, .7, .5)
+        cr.set_line_width(1.5 * s)
+        cr.move_to(0, h * .10)
+        cr.curve_to(w * .3, h * .30, w * .7, h * .30, w, h * .10)
+        cr.stroke()
+        for k in range(1, 12):
+            u = k / 12
+            yy = h * (.10 * ((1 - u) ** 3 + u ** 3) + .30 * 3 * u * (1 - u)) + 9 * s
+            c = ((1, .85, .35), (1, .45, .35), (.45, .70, 1))[k % 3]
+            disc(cr, w * (.9 * u * (1 - u) * (1 - u) + 2.1 * u * u * (1 - u) + u ** 3), yy, 8 * s, *c)
+    elif kind == "kitchen":
+        rect(cr, w * .08, base - 62 * s, 80 * s, 62 * s, .12, .12, .14)
+        rect(cr, w * .08 + 18 * s, base - 40 * s, 44 * s, 26 * s, 1, .55, .15)
+        rect(cr, w * .08 + 8 * s, 0, 14 * s, base - 62 * s, .15, .15, .17)
+        rect(cr, w * .08 + 36 * s, base - 80 * s, 32 * s, 18 * s, .35, .38, .45)
+        rect(cr, w * .72, h * .14, 74 * s, 52 * s, .40, .26, .15)
+        rect(cr, w * .72 + 5 * s, h * .14 + 5 * s, 64 * s, 42 * s, .55, .78, .95)
+        rect(cr, w * .72 + 35 * s, h * .14, 4 * s, 52 * s, .40, .26, .15)
+        rect(cr, w * .68, base - 30 * s, 120 * s, 8 * s, .42, .26, .14)
+        for x in (0, 112):
+            rect(cr, w * .68 + x * s, base - 24 * s, 8 * s, 34 * s, .36, .22, .12)
+        for x in (35, 80):
+            cr.set_source_rgb(.80, .52, .22)
+            cr.arc(w * .68 + x * s, base - 30 * s, 17 * s, math.pi, 0)
+            cr.fill()
+    elif kind == "school":
+        rect(cr, w * .5 - 130 * s, h * .10, 260 * s, 84 * s, .45, .30, .16)
+        rect(cr, w * .5 - 124 * s, h * .10 + 6 * s, 248 * s, 72 * s, .10, .22, .16)
+        cr.set_source_rgb(.95, .95, .92)
+        cr.set_font_size(46 * s)
+        cr.move_to(w * .5 - 62 * s, h * .10 + 58 * s)
+        cr.show_text("A B C")
+        for k in (.05, .15, .25, .69, .79, .89):
+            disc(cr, w * k + 22 * s, base - 26 * s, 9 * s, .87, .68, .54)
+            cr.set_source_rgb(*((.35, .20, .10) if int(k * 100) % 2 else (.80, .60, .25)))
+            cr.arc(w * k + 22 * s, base - 28 * s, 9.5 * s, math.pi, 0)
+            cr.fill()
+            rect(cr, w * k, base - 17 * s, 44 * s, 24 * s, .62, .42, .24)
     elif kind == "camp":
         for t, c in ((34, (.95, .4, .1)), (22, (1, .75, .2))):
             poly(cr, [(w * .5 - 13 * s, h * .86), (w * .5, h * .86 - t * s), (w * .5 + 13 * s, h * .86)], *c)
