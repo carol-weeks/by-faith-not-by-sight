@@ -10,8 +10,8 @@ outlaws with courage, kindness and the grace of God. They marry, and raise Tanya
 
 - You help to tell the story. Every part of it asks you a question, with 3 choices.
 - The story remembers you: a carving, a song, a favorite place, a bedtime story and your own wedding vows come back later, and in your ending.
-- 77 scenes, six outlaws and four endings. How you play decides your ending.
-- 16 mini games, all playable by ear: Molly's Guessing Game, The Lost Lamb, The Chapel Bells, Hands That See, Riddles at School, Tell the Children a Story, Rosemary Bread, The Fourth of July Dance, The Bucket Line, What Fingers Found, Catch Our Supper, The Maze in the Dark, Finish the Verse, Write Your Wedding Vows, What Does Baby Want? and Hide and Seek.
+- 82 scenes, six outlaws and four endings. How you play decides your ending.
+- 21 mini games, all playable by ear: Molly's Guessing Game, The Lost Lamb, The Chapel Bells, Hands That See, Riddles at School, Tell the Children a Story, Rosemary Bread, The Fourth of July Dance, The Bucket Line, What Fingers Found, Catch Our Supper, The Maze in the Dark, Finish the Verse, Write Your Wedding Vows, What Does Baby Want?, Hide and Seek, Memory Match, Trivia, Word Hunt, Crossword and Fill in the Blank.
 - Before each mini game you can play it, play a shorter and easier one, or go on with the story. You can also play them any time from the title page.
 - Win each battle by fighting **or** by making peace. Outlaws you make peace with may help you later.
 - Battles show 3 choices at most too: Strike and Speak peace come first, and More opens the next actions.

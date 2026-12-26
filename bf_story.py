@@ -77,6 +77,8 @@ FOES = {
 # type "cue":   the same 3 answers every round; rounds of (what you hear, number of the right answer, sound)
 # type "tune":  hear notes, and play them back
 # type "seek":  walk toward a sound      type "maze": follow the running water
+# type "match": remember 3 cards          type "hunt": find a word in a row of letters
+# type "cross": every answer gives a letter (counted from 1) of the final word
 # type "weave": nothing is right or wrong; three pieces make something of your own
 GAMES["ears"] = dict(
     type="quiz", name="Molly's Guessing Game", n=5, unit="sounds",
@@ -232,6 +234,96 @@ GAMES["hide"] = dict(
     type="seek", name="Hide and Seek", unit="stars", thing="The giggle", sound="giggle",
     how="Two small people are hiding, and they cannot stop giggling. Step left, ahead or right until you reach them. You hear the giggle on the side where they are, and the words tell you too.",
     found="\"Found you!\" Two warm little bodies tumble into your arms, laughing.")
+
+GAMES["match"] = dict(
+    type="match", name="Memory Match", n=6, unit="pairs",
+    how="Three cards lie face down, and you hear what is on each one. Remember them! Then find the twin of the card in your hand. Each time you find a pair, a new card is laid in its place.",
+    yes=("A pair!", "\"What a memory!\" says Mister Ortega.", "Snap! They match."),
+    no="Not that one.",
+    cards=[("a bell", "bell"), ("a horse", "hooves"), ("a baby", "baby"), ("a clock", "tick"), ("a bird", "birds"), ("a fiddle", "fiddle"),
+           ("a storm", "thunder"), ("a creek", "water"), ("a campfire", "fire"), ("a lamb", "lamb-ahead"), ("a cricket", "crickets"), ("a fish", "splash")])
+GAMES["fill"] = dict(
+    type="quiz", name="Fill in the Blank", n=6, unit="blanks",
+    how="Each line of a hymn or a Bible verse has one word missing. Choose the word that belongs in the blank.",
+    yes=("Yes! The line is whole again.", "That is the word.", "You can almost hear the choir."),
+    no="Not quite.",
+    rounds=[("\"Amazing grace! how sweet the... blank.\"", ["Sound", "Honey", "Morning"], None),
+            ("\"I once was... blank... but now am found.\"", ["Lost", "Late", "Tired"], None),
+            ("\"This is my story, this is my... blank.\"", ["Song", "Supper", "House"], None),
+            ("\"Rock of Ages... blank... for me.\"", ["Cleft", "Roll", "Wait"], None),
+            ("\"What a friend we have in... blank.\"", ["Jesus", "Gideon", "Town"], None),
+            ("\"Abide with me; fast falls the... blank.\"", ["Eventide", "Rain", "Curtain"], None),
+            ("\"Holy, holy, holy! Lord God... blank.\"", ["Almighty", "Tomorrow", "Together"], None),
+            ("\"A soft answer turneth away... blank.\"", ["Wrath", "Visitors", "Sheep"], None),
+            ("\"And God said, Let there be... blank.\"", ["Light", "Bread", "Quiet"], None),
+            ("\"For God so loved the... blank.\"", ["World", "Mountains", "Sabbath"], None),
+            ("\"Blessed are the... blank... for they shall be called the children of God.\"", ["Peacemakers", "Shoemakers", "Early risers"], None),
+            ("\"The heavens declare the... blank... of God.\"", ["Glory", "Weather", "Distance"], None)])
+GAMES["cross"] = dict(
+    type="cross", name="Crossword", unit="answers",
+    how="Answer each crossword clue. Every answer gives you one letter for the final word. The letters come in mixed up order. At the end, use your letters and one last clue to find the final answer.",
+    yes=("It fits!", "Right across the squares.", "That's the word."),
+    no="That one does not fit.",
+    puzzles=[
+        dict(final="Grace", clue="It is a gift from God that nobody can earn, and it is in the name of a song.", wrong=["Peace", "Honey"], rows=[
+            ("Beans and flowers grow here.", ["Garden", "Kettle", "Pillow"], 1), ("It runs all the way to the sea.", ["River", "Table", "Spoon"], 1),
+            ("The day before Sunday.", ["Saturday", "Thursday", "Birthday"], 2), ("It is made of wax, and it gives light.", ["Candle", "Basket", "Button"], 1),
+            ("Bees make it.", ["Honey", "Bread", "Cloth"], 4)]),
+        dict(final="Faith", clue="We walk by it, and not by sight.", wrong=["Trail", "Music"], rows=[
+            ("It crackles in the stove.", ["Fire", "Snow", "Milk"], 1), ("Gideon the mule loves to eat them.", ["Oats", "Hats", "Keys"], 2),
+            ("It hangs from the roof in winter, cold and sharp.", ["Icicle", "Ladder", "Violin"], 1), ("A train runs on it.", ["Track", "Bread", "Cloud"], 1),
+            ("James turns it around in his hands when he is nervous.", ["Hat", "Cow", "Pie"], 1)]),
+        dict(final="Light", clue="God made it on the very first day.", wrong=["Birds", "Fruit"], rows=[
+            ("A baby sheep.", ["Lamb", "Calf", "Duck"], 1), ("A pen needs it.", ["Ink", "Jam", "Oil"], 1),
+            ("You cross a river on it.", ["Bridge", "Pillow", "Carrot"], 5), ("It neighs, and it pulls the coach.", ["Horse", "Goose", "Mouse"], 1),
+            ("You wear it on your foot.", ["Boot", "Comb", "Belt"], 4)]),
+        dict(final="Bread", clue="Abigail bakes it with rosemary.", wrong=["Cakes", "Stews"], rows=[
+            ("It rings in the steeple.", ["Bell", "Bird", "Drum"], 1), ("James can tie a good loop in it.", ["Rope", "Nail", "Wood"], 1),
+            ("It buzzes from flower to flower.", ["Bee", "Cat", "Owl"], 2), ("A red fruit that keeps well all winter.", ["Apple", "Peach", "Melon"], 1),
+            ("You sit on it when you ride a horse.", ["Saddle", "Bucket", "Mitten"], 3)]),
+        dict(final="Hope", short=True, clue="It stands between faith and charity.", wrong=["Gold", "Rain"], rows=[
+            ("It has five fingers.", ["Hand", "Foot", "Nose"], 1), ("It is full of pages.", ["Book", "Lamp", "Door"], 2),
+            ("A sweet thing with a crust.", ["Pie", "Egg", "Tea"], 1), ("A bird builds it.", ["Nest", "Barn", "Boat"], 2)]),
+        dict(final="Love", short=True, clue="It is patient and kind, and it is the greatest of all.", wrong=["Time", "Luck"], rows=[
+            ("It falls from a tree in autumn.", ["Leaf", "Snow", "Bell"], 1), ("You button it up when it is cold.", ["Coat", "Boat", "Ring"], 2),
+            ("Fish swim in it, and it flows.", ["River", "Attic", "Stove"], 3), ("A hen lays it.", ["Egg", "Pea", "Nut"], 1)]),
+        dict(final="Home", short=True, clue="It is the best place at the end of a long road.", wrong=["Mine", "Jail"], rows=[
+            ("It drives in the nails.", ["Hammer", "Needle", "Pencil"], 1), ("You knock on it.", ["Door", "Soup", "Rose"], 2),
+            ("Gideon is one.", ["Mule", "Frog", "Lamb"], 1), ("It has roots and branches.", ["Tree", "Hill", "Barn"], 3)]),
+        dict(final="Song", short=True, clue="Sara and James share one, and their voices meet in the middle.", wrong=["Coat", "Boat"], rows=[
+            ("It twinkles in the night sky.", ["Star", "Frog", "Leaf"], 1), ("You eat it hot, with a spoon.", ["Soup", "Nail", "Hats"], 2),
+            ("It is round, and it lights the night.", ["Moon", "Cave", "Well"], 4), ("It croaks, and it jumps.", ["Frog", "Lamb", "Wren"], 4)])])
+GAMES["trivia"] = dict(
+    type="quiz", name="Trivia", n=6, unit="questions",
+    how="Answer questions about the Bible and the old days.",
+    yes=("Right!", "Hammers bang on the boards. That means yes!", "\"How did you know that?\""),
+    no="Good try.",
+    rounds=[("Who built an ark, and filled it with animals?", ["Noah", "Moses", "Peter"], None),
+            ("Who had a coat of many colors?", ["Joseph", "Samuel", "Paul"], None),
+            ("How many smooth stones did David choose from the brook?", ["Five", "Twelve", "One"], None),
+            ("Who was swallowed by a great fish?", ["Jonah", "Daniel", "Adam"], None),
+            ("What is the first book of the Bible?", ["Genesis", "Psalms", "Matthew"], None),
+            ("The walls of which city fell down flat?", ["Jericho", "Bethlehem", "Nineveh"], None),
+            ("Who was thrown into a den of lions?", ["Daniel", "Joshua", "Luke"], None),
+            ("In what town was Jesus born?", ["Bethlehem", "Rome", "Jericho"], None),
+            ("Who invented the raised dots that blind people read?", ["Louis Braille", "George Washington", "Johnny Appleseed"], None),
+            ("Which blind woman wrote the words of \"Blessed Assurance\"?", ["Fanny Crosby", "Betsy Ross", "Clara Barton"], None),
+            ("What joined the east and the west of America in 1869?", ["The railroad", "A very long rope", "The telephone"], None),
+            ("What did the riders of the Pony Express carry?", ["The mail", "Milk", "Passengers"], None)])
+GAMES["hunt"] = dict(
+    type="hunt", name="Word Hunt", n=5, unit="words",
+    how="A word is hiding in a row of letters. Listen to the letters, and choose the word that is there, spelled in order. If you miss it, somebody gives you a clue, and you may try again.",
+    yes=("Found it!", "\"There it is!\" shouts Tanya.", "You caught it!"),
+    no="That word is not in there.",
+    rounds=[("LAMB", ["LAMP", "LIMB"], "Tanya says, \"It is soft, and it says maa.\""), ("BELL", ["BALL", "BELT"], "Sara says, \"We hung one at the gate.\""),
+            ("SONG", ["SING", "LONG"], "James says, \"Your mother and I have one of our own.\""), ("BREAD", ["BEARD", "BROAD"], "Abigail says, \"I put rosemary in mine.\""),
+            ("MULE", ["MILE", "MOLE"], "Molly says, \"Gideon is a very old one.\""), ("CANE", ["CAVE", "CAKE"], "Sara says, \"It goes tap, tap, tap in front of me.\""),
+            ("STAR", ["STIR", "SCAR"], "James says, \"It shines at night, high up.\""), ("HEART", ["EARTH", "HEARD"], "Abigail says, \"It goes thump, and it is where love lives.\""),
+            ("CREEK", ["CHEEK", "CREAK"], "Molly says, \"It is in the name of our town.\""), ("PRAY", ["PLAY", "TRAY"], "James says, \"We do it every night, all four of us.\"")])
+
+# the list under More starts with these
+for _k in [k for k in GAMES if k not in ("match", "trivia", "hunt", "cross", "fill")]:
+    GAMES[_k] = GAMES.pop(_k)
 
 # ---------------------------------------------------------------- Chapter 1
 S("start", "Chapter 1: The Road to Mercy Creek", "prairie", """
@@ -496,9 +588,13 @@ S("store1", "The General Store", "town", """
 
 He puts the best things into your hands, one after another. Then he lowers his voice. "Four strangers were asking about your father's Bible, James. One of them had a watch that ticked like a hammer. You two be careful."
 """,
-  C("Buy a bandage for 2 dollars", "c2", "\"I hope you never need it,\" he says.", cost=2, item="bandage", wisdom=1),
-  C("Buy a honey cake for 3 dollars, to share", "c2", "It is still warm.", cost=3, item="cake", love=1),
-  C("Ask him to pray for you", "c2", "\"Every night already,\" says Mister Ortega. He tucks a hymn page into your bag, and he will not take a penny for it.", item="hymn", faith=1), sound="door", flag="v_store1")
+  C("Buy a bandage for 2 dollars", "g_match", "\"I hope you never need it,\" he says.", cost=2, item="bandage", wisdom=1),
+  C("Buy a honey cake for 3 dollars, to share", "g_match", "It is still warm.", cost=3, item="cake", love=1),
+  C("Ask him to pray for you", "g_match", "\"Every night already,\" says Mister Ortega. He tucks a hymn page into your bag, and he will not take a penny for it.", item="hymn", faith=1), sound="door", flag="v_store1")
+
+G("g_match", "match", "town", """
+On the counter is a set of cards with raised pictures. "I made them for my niece," says Mister Ortega. "Three cards at a time. Would you try them?"
+""", "c2", "wisdom", "bandage", skip="Thank him, and go on", sound="page")
 
 S("supper", "Eleven Years", "home", """
 Supper is stew and corn bread at the boarding house. Afterward they sit on the porch, and the crickets sing.
@@ -550,9 +646,13 @@ It is quiet again. Gideon goes back to his oats, as if nothing had happened.
 
 He takes the straws out, one by one. It takes much longer than it needs to.
 """,
-  C("\"Were you frightened?\"", "c3", "\"Only when I couldn't hear your voice,\" he says.", love=2),
-  C("\"We make a good pair, you and I.\"", "c3", "\"Like boots,\" says James, and then groans at himself. She laughs all the way home.", courage=2),
-  C("Say good night, and take the long way home", "c3", "Neither of them mentions that the boarding house is just across the street. They walk around the whole town, twice.", wisdom=1, love=1), sound="crickets", heal=10)
+  C("\"Were you frightened?\"", "g_fill", "\"Only when I couldn't hear your voice,\" he says.", love=2),
+  C("\"We make a good pair, you and I.\"", "g_fill", "\"Like boots,\" says James, and then groans at himself. She laughs all the way home.", courage=2),
+  C("Say good night, and take the long way home", "g_fill", "Neither of them mentions that the boarding house is just across the street. They walk around the whole town, twice.", wisdom=1, love=1), sound="crickets", heal=10)
+
+G("g_fill", "fill", "chapel", """
+On Sunday morning, it turns out that mice have been at the old hymn books and the chapel's reading cards. Every page has a hole in it, just where a word should be.
+""", "c3", "faith", "hymn", skip="Sing it from memory, and go on", sound="page")
 
 # ---------------------------------------------------------------- Chapter 3
 S("c3", "Chapter 3: The Box Social", "town", """
@@ -758,9 +858,13 @@ James holds the paper in one hand, and the little wooden horse in the other. He 
 
 "Sara," he says. "I want you to have something."
 """,
-  C("Let him give you the wooden horse", "c5", "\"He kept it because he loved me,\" says James. \"So I am giving it to you.\" It is the nearest he can get to saying it. It is quite near enough.", love=3),
-  C("\"Keep it, James. For your own little boy, some day.\"", "c5", "There is a silence. \"Some day,\" James agrees, and it sounds like a prayer.", faith=2, love=1, flag="horse"),
-  C("\"First we save the town. Then you may give me anything you like.\"", "c5", "\"Yes, ma'am,\" says James, and he begins to walk faster.", courage=3), sound="birds", heal=15)
+  C("Let him give you the wooden horse", "g_cross", "\"He kept it because he loved me,\" says James. \"So I am giving it to you.\" It is the nearest he can get to saying it. It is quite near enough.", love=3),
+  C("\"Keep it, James. For your own little boy, some day.\"", "g_cross", "There is a silence. \"Some day,\" James agrees, and it sounds like a prayer.", faith=2, love=1, flag="horse"),
+  C("\"First we save the town. Then you may give me anything you like.\"", "g_cross", "\"Yes, ma'am,\" says James, and he begins to walk faster.", courage=3), sound="birds", heal=15)
+
+G("g_cross", "cross", "sunrise", """
+It is a long walk home. "I know how to make the miles shorter," says Abigail. "I have a word puzzle. Every answer hides a letter of a secret word."
+""", "c5", "courage", "bandage", skip="Walk along quietly, and go on", sound="steps")
 
 # ---------------------------------------------------------------- Chapter 5
 S("c5", "Chapter 5: Crow at the Chapel", "chapel", """
@@ -850,9 +954,13 @@ It is a small house, close beside the spring. There is money left over for just 
 
 What will it be?
 """,
-  C("A wide porch with a swing", "g_vows", "\"For the evenings,\" says Sara. \"All of them.\"", love=2, word=("house", "a wide porch with a swing")),
-  C("A garden of mint and lavender", "g_vows", "\"So that we can smell our way home,\" says James.", wisdom=2, word=("house", "a garden of mint and lavender")),
-  C("A long table with too many chairs", "g_vows", "\"We won't fill them,\" says James. \"We will,\" says Sara.", faith=2, word=("house", "a long table with too many chairs")), sound="steps")
+  C("A wide porch with a swing", "g_trivia", "\"For the evenings,\" says Sara. \"All of them.\"", love=2, word=("house", "a wide porch with a swing")),
+  C("A garden of mint and lavender", "g_trivia", "\"So that we can smell our way home,\" says James.", wisdom=2, word=("house", "a garden of mint and lavender")),
+  C("A long table with too many chairs", "g_trivia", "\"We won't fill them,\" says James. \"We will,\" says Sara.", faith=2, word=("house", "a long table with too many chairs")), sound="steps")
+
+G("g_trivia", "trivia", "home", """
+All day long the hammers bang. To pass the time, the builders shout questions to each other across the roof.
+""", "g_vows", "courage", "cake", skip="Just listen to the hammers, and go on", sound="steps")
 
 G("g_vows", "vows", "home", """
 It is the night before the wedding. Sara has a sheet of braille paper. James has a pie.
@@ -923,10 +1031,14 @@ Three winters later, in 1879, the second baby comes in the middle of a snowstorm
 
 Both children can see. What will you teach them first?
 """,
-  C("To listen", "pet", "They learn birds by their songs, and people by their hearts.", wisdom=3),
-  C("To be kind, and brave", "pet", "When Tanya is seven, she stops a bully with one look. Little James shares his lunch with him.", courage=2, love=2),
-  C("To pray", "pet", "Every night there are four voices, and the smallest one always blesses the mule.", faith=3), sound="baby", flag="james3",
+  C("To listen", "g_hunt", "They learn birds by their songs, and people by their hearts.", wisdom=3),
+  C("To be kind, and brave", "g_hunt", "When Tanya is seven, she stops a bully with one look. Little James shares his lunch with him.", courage=2, love=2),
+  C("To pray", "g_hunt", "Every night there are four voices, and the smallest one always blesses the mule.", faith=3), sound="baby", flag="james3",
   extra=(("horse", "In the cradle beside him lies a little wooden horse."),))
+
+G("g_hunt", "hunt", "home", """
+Tanya is learning her letters. She lays wooden ones in a row on the kitchen floor, and hides a word in the middle. "Find it with your fingers, Papa!" she says.
+""", "pet", "wisdom", "hymn", skip="Let little James find it, and go on")
 
 S("pet", "\"Can We Keep It?\"", "home", """
 One morning there is whispering behind the kitchen door.
@@ -1046,7 +1158,7 @@ ENDINGS = {
 
 # About how much of each virtue one story gives. The ending goes to the virtue that
 # grew the most beside this, so love does not always win just by being offered more often.
-USUAL = {"faith": 30, "courage": 31, "wisdom": 26, "love": 48}
+USUAL = {"faith": 31, "courage": 33, "wisdom": 28, "love": 48}
 
 # Stories saved by version 1 that stopped at a page which is gone now.
 MOVED = {"c2_visit": "c2", "store1b": "c2", "store2b": "c4"}

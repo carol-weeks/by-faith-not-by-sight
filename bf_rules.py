@@ -443,6 +443,11 @@ class Battle:
         return "\n\n".join(x for x in out if x)
 
 
+def rng_sample(rng, things, n):
+    """n of the things, in a mixed order."""
+    return rng.sample(list(things), n)
+
+
 class MiniGame:
     """One mini game. Every turn has a text, 3 options and sounds; pick(i) plays option i
     and returns (what happened, sound). Nobody can lose: the worst that can happen is
@@ -466,6 +471,18 @@ class MiniGame:
                 self.rng.shuffle(pick)
             self.rounds = [sp["rounds"][i] for i in pick]
             self.total = n
+        elif self.type == "hunt":
+            self.rounds = rng_sample(self.rng, sp["rounds"], 3 if short else sp["n"])
+            self.total = len(self.rounds)
+        elif self.type == "cross":
+            self.puzzle = self.rng.choice([p for p in sp["puzzles"] if bool(p.get("short")) == short])
+            self.rounds = rng_sample(self.rng, self.puzzle["rows"], len(self.puzzle["rows"]))
+            self.letters, self.total = [], len(self.rounds) + 1
+        elif self.type == "match":
+            self.total = 3 if short else sp["n"]
+            self.deck = rng_sample(self.rng, sp["cards"], 3 + self.total)
+            self.table = [self.deck.pop() for _ in range(3)]
+            self.new = None         # the place of the newest card
         elif self.type == "tune":
             self.lengths = [2, 2, 3] if short else [2, 3, 4]
             self.total = len(self.lengths)
@@ -492,15 +509,45 @@ class MiniGame:
         rng, sp = self.rng, self.spec
         if self.type == "quiz":
             ask, answers, sound = self.rounds[self.at]
-            order = [0, 1, 2]
-            rng.shuffle(order)
-            self.right = order.index(0)
-            self.options = [answers[k] for k in order]
+            self.mix(answers)
             self.text, self.sounds = ask, [sound] if sound else []
         elif self.type == "cue":
             ask, self.right, sound = self.rounds[self.at]
             self.options = list(sp["choices"])
             self.text, self.sounds = ask, [sound] if sound else []
+        elif self.type == "hunt":
+            word, wrong, _clue = self.rounds[self.at]
+            self.mix([word.capitalize(), *(w.capitalize() for w in wrong)])
+            self.tries = 0
+            k = 1 if self.short else 2
+            while True:
+                row = "".join(rng.choices("BCDFGHJKLMNPQRSTVWXZ", k=k)) + word + "".join(rng.choices("BCDFGHJKLMNPQRSTVWXZ", k=k))
+                if not any(w in row for w in wrong) and row.count(word) == 1:
+                    break
+            self.row = ", ".join(row)
+            self.text = f"The letters are: {self.row}. Which word is hiding there?"
+        elif self.type == "cross":
+            if self.at < len(self.rounds):
+                clue, answers, _k = self.rounds[self.at]
+                self.text = f"{clue} It has {len(answers[0])} letters."
+                self.mix(answers)
+            else:
+                self.text = (f"Now the final answer! Your letters are {', '.join(self.letters)}, in mixed up order. "
+                             f"The clue is: {self.puzzle['clue']} What is the final word?")
+                self.mix([self.puzzle["final"], *self.puzzle["wrong"]])
+        elif self.type == "match":
+            self.tries = 0
+            old = [i for i in range(3) if i != self.new]
+            self.right = rng.choice(old)          # never the card that was named just now
+            if self.new is None:
+                told = " ".join(f"Card {i + 1} is {c[0]}." for i, c in enumerate(self.table)) + " Remember them!"
+                self.sounds = [c[1] for c in self.table]
+            else:
+                told = f"The new card {self.new + 1} is {self.table[self.new][0]}."
+                self.sounds = [self.table[self.new][1]]
+            self.ask = f"In your hand is {self.table[self.right][0]}. Where is its twin?"
+            self.text = f"{told} {self.ask}"
+            self.options = ["Card 1", "Card 2", "Card 3"]
         elif self.type == "tune":
             self.seq = [rng.randrange(3) for _ in range(self.lengths[self.at])]
             self.tries = 0
@@ -518,6 +565,13 @@ class MiniGame:
         else:
             self.text, pieces = sp["steps"][self.at]
             self.options = [p[0] for p in pieces]
+
+    def mix(self, answers):
+        """Put 3 answers in a new order; the first one is right."""
+        order = [0, 1, 2]
+        self.rng.shuffle(order)
+        self.right = order.index(0)
+        self.options = [answers[k] for k in order]
 
     def hear(self):
         """Play the whole tune from the start."""
@@ -559,6 +613,45 @@ class MiniGame:
                 right = self.options[self.right]
                 say, sound = f"{sp['no']} The answer was: {right}" + ("" if right[-1] in ".?!\"" else "."), "wrong"
             self.next()
+        elif self.type == "hunt":
+            if i == self.right:
+                self.score += not self.tries
+                say, sound = self.rng.choice(sp["yes"]), "right"
+                self.next()
+            else:
+                sound = "wrong"
+                self.tries += 1
+                if self.tries == 1:
+                    say = f"{sp['no']} Here is a clue. {self.rounds[self.at][2]}"
+                    self.text = f"Once more, the letters are: {self.row}. Which word is hiding there?"
+                else:
+                    say = f"{sp['no']} The word was: {self.options[self.right]}."
+                    self.next()
+        elif self.type == "cross":
+            word = self.options[self.right]
+            if i == self.right:
+                self.score += 1
+                say, sound = self.rng.choice(sp["yes"]), "right"
+            else:
+                say, sound = f"{sp['no']} The answer was: {word}.", "wrong"
+            if self.at < len(self.rounds):
+                k = self.rounds[self.at][2]
+                self.letters.append(word[k - 1].upper())
+                say += f" Letter {k} of {word} is {self.letters[-1]}. Your letters so far: {', '.join(self.letters)}."
+            else:
+                say += f" The final word is {word}!"
+            self.next()
+        elif self.type == "match":
+            if i == self.right:
+                self.score += not self.tries
+                say, sound = self.rng.choice(sp["yes"]), "right"
+                self.new = i
+                self.table[i] = self.deck.pop()
+                self.next()
+            else:
+                self.tries += 1
+                say, sound = f"{sp['no']} Card {i + 1} is {self.table[i][0]}. You turn it back.", "wrong"
+                self.text, self.sounds = self.ask, []
         elif self.type == "tune":
             if i == self.seq[self.pos]:
                 self.pos += 1

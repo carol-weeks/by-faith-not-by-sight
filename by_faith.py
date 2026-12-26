@@ -31,7 +31,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, GAMES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -45,7 +45,7 @@ Every part of the story asks you a question, with 3 choices. Press 1, 2 or 3 to 
 
 The story remembers you. A carving, a song, a favorite place, a promise: the things you choose come back later, and in your ending.
 
-Mini games: there are 16 along the way, and you can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
+Mini games: there are 21 along the way, with memory match, trivia, word hunt, a crossword and fill in the blank too. You can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
 
 Keys:
 R: repeat this page.
@@ -370,7 +370,8 @@ class Game(Gtk.ApplicationWindow):
 
     @staticmethod
     def again_tip(spec):
-        return "" if spec["type"] == "weave" else " Press L to hear the sounds again."
+        heard = spec["type"] in ("cue", "tune", "seek", "maze", "match") or any(r[2] for r in spec.get("rounds", ()) if spec["type"] == "quiz")
+        return "" if not heard else " Press L to hear the sounds again."
 
     def mini_start(self, key, short, art, page=None):
         """short: an easier game. None: let the game choose every piece by itself.
@@ -386,7 +387,7 @@ class Game(Gtk.ApplicationWindow):
 
     def mini_turn(self, before):
         m = self.mini
-        where = f"{m.at + 1} of {m.total}. " if m.type in ("quiz", "cue", "weave") else ""
+        where = f"{m.at + 1} of {m.total}. " if m.type not in ("tune", "seek", "maze") else ""
         self.show_page(m.spec["name"], (before + "\n\n" if before else "") + where + m.text,
                        [(o, lambda i=i: self.mini_pick(i)) for i, o in enumerate(m.options)], self.mini_art, mc=3,
                        wait=700 + 650 * len(m.sounds) if m.sounds else 450)
