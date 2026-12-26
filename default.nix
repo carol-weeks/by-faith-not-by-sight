@@ -2,7 +2,7 @@
 
 pkgs.python3Packages.buildPythonApplication {
   pname = "by-faith-not-by-sight";
-  version = "1.5.2";
+  version = "2.0.0";
   format = "other";
   src = ./.;
 
@@ -18,12 +18,13 @@ pkgs.python3Packages.buildPythonApplication {
 
   dontWrapGApps = true;
   installPhase = ''
-    for f in app_voices bf_story bf_rules bf_sound bf_art; do install -Dm644 $f.py $out/${pkgs.python3.sitePackages}/$f.py; done
+    for f in app_voices bf_story bf_rules bf_sound bf_art; do install -Dm644 $f.py $out/share/by-faith-not-by-sight/$f.py; done
     install -Dm755 by_faith.py $out/bin/by-faith-not-by-sight
     install -Dm644 by-faith-not-by-sight.desktop $out/share/applications/by-faith-not-by-sight.desktop
   '';
   preFixup = ''
-    makeWrapperArgs+=("''${gappsWrapperArgs[@]}" --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.espeak-ng pkgs.procps ]})
+    # the modules stay out of site-packages, so this app never clashes with the others in one profile
+    makeWrapperArgs+=(--prefix PYTHONPATH : "$out/share/by-faith-not-by-sight" "''${gappsWrapperArgs[@]}" --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.espeak-ng pkgs.procps ]})
   '';
 
   meta = {

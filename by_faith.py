@@ -2,12 +2,13 @@
 """By Faith, Not by Sight: an accessible frontier role-playing game for GTK3.
 
 Sara and James Michael the Second, both blind, fall in love in the 1800s, face
-outlaws with the grace of God, marry, and raise Tanya and little James.
+outlaws with the grace of God, marry, and raise Tanya and little James. The player
+builds the story, 3 choices at a time, with mini games along the way.
 
 For blind and sighted players: every choice is a button and a number key, and
 everything is spoken by your screen reader or by the game's own voice.
 
-Copyright (C) 2026 carol. Licensed under the GNU AGPL version 3 or later.
+Copyright (C) 2026 Carol and Josh (jhdrummer3). Licensed under the GNU AGPL version 3 or later.
 """
 import json
 import os
@@ -25,12 +26,12 @@ from gi.repository import Atk, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import app_voices  # noqa: E402
 import bf_art  # noqa: E402
-from bf_rules import Battle, Cave, DIFFICULTY, State  # noqa: E402
+from bf_rules import Battle, DIFFICULTY, MiniGame, State  # noqa: E402
 from bf_sound import Sounds  # noqa: E402
-from bf_story import FOES, SCENES  # noqa: E402
+from bf_story import FOES, GAMES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "1.5.2"
+VERSION = "2.0.0"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -38,12 +39,17 @@ SETTINGS = os.path.join(GLib.get_user_config_dir(), SLUG, "settings.json")
 READER = re.compile(rb"(^|/)\.?(orca|linda)(-wrapped)?$|/[a-z0-9]{32}-(linda|orca)-\d[^/]*/")
 DEFAULTS = dict(voice="auto", rate=175, sounds=True, music=True, volume=70, size=18, contrast=False, pictures=True)
 
-HELP = """By Faith, Not by Sight is a story you play by making choices.
+HELP = """By Faith, Not by Sight is a story that you help to tell.
 
-Each choice in the story is a multiple choice with 3 answers, never more. Press 1, 2 or 3 to pick an answer. When you choose a place in town, there are 2 places and a button to go back to the town square. Or press Tab to move through the choices and buttons, and Enter to choose. Every button has a label that says what it does. The game saves by itself after every scene.
+Every part of the story asks you a question, with 3 choices. Press 1, 2 or 3 to choose. Or press Tab to move through the choices and buttons, and Enter to choose. The game saves by itself after every scene.
+
+The story remembers you. A carving, a song, a favorite place, a promise: the things you choose come back later, and in your ending.
+
+Mini games: there are 16 along the way, and you can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
 
 Keys:
 R: repeat this page.
+L: in a mini game, hear the sounds again.
 T: hear your health, grace, virtues and bag.
 J: read your journal, the story so far.
 P: describe the picture. Each new picture is also described after the story. You can turn that off in settings.
@@ -133,7 +139,7 @@ class Game(Gtk.ApplicationWindow):
         self.speech = None
         self.sounds = Sounds()
         self.state = None
-        self.battle = self.cave = None
+        self.battle = self.mini = None
         self.page = None            # what is on the screen now
         self.options = []
         self.css = Gtk.CssProvider()
@@ -211,9 +217,10 @@ class Game(Gtk.ApplicationWindow):
     # ------------------------------------------------------------- pages
     building = False
 
-    def show_page(self, title, text, options, art=None, sound=None, music=False, quiet=False, mc=0):
-        """mc: how many of the options, from the first, are answers of a multiple choice."""
-        """Show a page. options: [(label, function)]."""
+    def show_page(self, title, text, options, art=None, sound=None, music=False, quiet=False, mc=0, wait=0):
+        """Show a page. options: [(label, function)].
+        mc: how many of the options, from the first, are answers of a multiple choice.
+        wait: how long the game's own voice lets sounds be heard first, in milliseconds."""
         if not quiet:
             self.page = (title, text, options, art)
         self.options = options
@@ -288,7 +295,7 @@ class Game(Gtk.ApplicationWindow):
             self.sounds.play_music()
         if self.own_voice:
             # let a sound effect be heard first
-            GLib.timeout_add(700 if sound else 50, self.speak_page, story)
+            GLib.timeout_add(wait or (700 if sound else 50), self.speak_page, story)
 
     def speak_page(self, story):
         if story is self.story:
@@ -322,22 +329,118 @@ class Game(Gtk.ApplicationWindow):
 
     # ------------------------------------------------------------- title
     def title_page(self):
-        self.battle = self.cave = None
-        opts = []
+        self.battle = self.mini = None
+        opts = [("Begin a new story", self.new_page), ("More: mini games, saved stories and quit", self.more_page)]
         if os.path.exists(SAVE):
-            opts.append(("Continue your story", self.load))
-        if any(os.path.exists(p) for p in SLOTS):
-            opts.append(("Open a story you saved", self.load_page))
-        opts += [("Begin a new story", self.new_page), ("How to play", self.show_help),
-                 ("Settings", lambda: (self.back(), self.show_settings())), ("Quit", self.close)]
-        self.show_page(APP_NAME, "A story of love, faith and courage in the 1800s.\n\n"
-                       "Sara and James are both blind. Together they will face outlaws, find love, and walk by the grace of God.\n\n"
+            opts.insert(0, ("Continue your story", self.load))
+        else:
+            opts.insert(1, ("How to play", self.show_help))
+        self.show_page(APP_NAME, "A story of love, faith and courage in the 1800s. You help to tell it.\n\n"
+                       "Sara and James are both blind. Together they will face outlaws, find love, play a great many games, and walk by the grace of God.\n\n"
                        "\"For we walk by faith, not by sight.\" Second Corinthians 5:7.", opts, "sunrise", music=True)
 
-    def new_page(self):
-        opts = [(lab, lambda k=k: self.new(k)) for k, (lab, _m) in DIFFICULTY.items()]
-        note = " This replaces the story under Continue. Stories in your three save places are kept." if os.path.exists(SAVE) else ""
-        self.show_page("A New Story", "How hard should the battles be?" + note, opts + [("Go back", self.title_page)])
+    def more_page(self):
+        self.show_page("More", "What would you like to do? Help and settings are on the buttons at the bottom, or press F1 and F2. Control N brings you back to the title page.",
+                       [("Play a mini game", self.porch), ("Open a story you saved", self.load_page), ("Quit", self.close)], "sunrise")
+
+    def new_page(self, sure=False):
+        if os.path.exists(SAVE) and not sure:
+            self.show_page("A New Story", "You already have a story under Continue. A new one will replace it. Stories in your three save places are kept.",
+                           [("Begin a new story anyway", lambda: self.new_page(True)), ("Go back, and keep my story", self.title_page)])
+            return
+        self.show_page("A New Story", "How hard should the battles be?", [(lab, lambda k=k: self.new(k)) for k, (lab, _m) in DIFFICULTY.items()])
+
+    # -------------------------------------------------------- mini games
+    def porch(self, page=0):
+        """Every mini game, 2 at a time, and a button for the next ones."""
+        keys = list(GAMES)
+        pages = [keys[i:i + 2] for i in range(0, len(keys), 2)]
+        nxt = (page + 1) % len(pages)
+        opts = [(GAMES[k]["name"], lambda k=k: self.mini_intro(k, page)) for k in pages[page]]
+        opts.append((("More: " if nxt else "Back to the first games: ") + " and ".join(GAMES[k]["name"] for k in pages[nxt]), lambda: self.porch(nxt)))
+        self.show_page("Mini Games", f"Page {page + 1} of {len(pages)}. Play as often as you like. Control N goes back to the title page.", opts, "home")
+
+    def mini_intro(self, key, page):
+        art = next(sc["art"] for sc in SCENES.values() if sc.get("game") == key)
+        weave = GAMES[key]["type"] == "weave"
+        self.show_page(GAMES[key]["name"], GAMES[key]["how"] + self.again_tip(GAMES[key]),
+                       [("Begin" if weave else "Play", lambda: self.mini_start(key, False, art, page)),
+                        ("Choose for me, and let me hear it" if weave else "Play a shorter, easier game", lambda: self.mini_start(key, None if weave else True, art, page)),
+                        ("Go back to the mini games", lambda: self.porch(page))], art)
+
+    @staticmethod
+    def again_tip(spec):
+        return "" if spec["type"] == "weave" else " Press L to hear the sounds again."
+
+    def mini_start(self, key, short, art, page=None):
+        """short: an easier game. None: let the game choose every piece by itself.
+        page: the page of the mini game list, or None when this is part of the story."""
+        self.mini = MiniGame(key, bool(short))
+        self.mini_art, self.mini_page, self.mini_short = art, page, short
+        if short is None:
+            while not self.mini.over:
+                self.mini.pick(self.mini.rng.randrange(3))
+            self.mini_end("")
+        else:
+            self.mini_turn("")
+
+    def mini_turn(self, before):
+        m = self.mini
+        where = f"{m.at + 1} of {m.total}. " if m.type in ("quiz", "cue", "weave") else ""
+        self.show_page(m.spec["name"], (before + "\n\n" if before else "") + where + m.text,
+                       [(o, lambda i=i: self.mini_pick(i)) for i, o in enumerate(m.options)], self.mini_art, mc=3,
+                       wait=700 + 650 * len(m.sounds) if m.sounds else 450)
+        self.turn_sounds(450)
+
+    def turn_sounds(self, start=0):
+        """Play the sounds of this turn, one after another."""
+        for i, snd in enumerate(self.mini.sounds):
+            GLib.timeout_add(start + 650 * i + 1, self.play_turn, snd, self.story)
+
+    def listen_again(self):
+        if self.mini and self.mini.sounds:
+            self.hush()
+            self.turn_sounds()
+        else:
+            self.say("There are no sounds to hear again on this page.")
+
+    def play_turn(self, snd, story):
+        """A sound of a mini game turn, unless the player is already further on."""
+        if story is self.story:
+            self.sounds.play(snd)
+        return False
+
+    def mini_pick(self, i):
+        say, sound = self.mini.pick(i)
+        self.sounds.play(sound)
+        if self.mini.over:
+            self.mini_end(say)
+        else:
+            self.mini_turn(say)
+
+    def mini_end(self, before):
+        m = self.mini
+        self.mini = None
+        text = (before + "\n\n" if before and m.type != "weave" else "") + m.result()
+        again = lambda: self.mini_start(m.key, self.mini_short, self.mini_art, -1 if self.mini_page is None else self.mini_page)  # noqa: E731
+        if self.mini_page is None:       # part of the story: the reward, only once
+            reward = self.state.finish_game(m)
+            self.saved = self.state.dumps()
+            self.save()
+            text += "\n\n" + reward if reward else ""
+        elif self.mini_page == -1 and m.type == "weave":     # made again: the story remembers the newest one
+            self.state["words"][m.spec["word"]] = m.story()
+            self.saved = self.state.dumps()
+            self.save()
+        if self.mini_page in (None, -1):
+            opts = [("Go on with the story", self.go), ("Make a different one" if m.type == "weave" else "Play it again, just for fun", again)]
+        else:
+            opts = [("Play it again", again), ("Go back to the mini games", lambda p=self.mini_page: self.porch(p)), ("Go to the title page", self.title_page)]
+        self.show_page(m.spec["name"], text, opts, self.mini_art, "victory" if m.perfect else "right")
+
+    def mini_skip(self):
+        self.state.skip_game()
+        self.go()
 
     def new(self, difficulty):
         self.state = State(difficulty)
@@ -374,7 +477,7 @@ class Game(Gtk.ApplicationWindow):
         if not self.state:
             self.side_page("Save Your Story", "There is no story to save yet. Begin or continue a story first.")
             return
-        extra = " You are in a battle, so this will save from the start of the battle." if self.battle else ""
+        extra = " You are in a battle, so this will save from the start of the battle." if self.battle else " You are in a mini game, so this will save from the start of the mini game." if self.mini and self.state else ""
         self.side_page("Save Your Story", "Choose a place to save. The game also saves by itself after every scene." + extra,
                        [(f"Save place {n + 1}: {self.slot_text(n)}", lambda n=n: self.save_slot(n)) for n in range(len(SLOTS))])
 
@@ -392,6 +495,9 @@ class Game(Gtk.ApplicationWindow):
 
     def load_page(self):
         opts = [(f"Place {n + 1}: {self.slot_text(n)}", lambda p=p: self.load(p)) for n, p in enumerate(SLOTS) if os.path.exists(p)]
+        if not opts:
+            self.show_page("Open a Saved Story", "You have not saved a story in one of the three places yet. Press S while you play to save one.", [("Go to the title page", self.title_page)])
+            return
         self.show_page("Open a Saved Story", "Which story would you like to open? It will become the story under Continue.", opts + [("Go back", self.title_page)])
 
     def save(self):
@@ -408,17 +514,20 @@ class Game(Gtk.ApplicationWindow):
         # the save is made before entering, so loading it enters the scene properly
         self.saved = s.dumps()
         self.save()
-        self.battle = self.cave = None
+        self.battle = self.mini = None
         text = s.enter(s["node"])
         if sc["kind"] == "battle":
             self.start_battle(before, tries)
-        elif sc["kind"] == "cave":
-            self.cave = Cave(sc["steps"])
-            self.cave_page(before)
+        elif sc["kind"] == "game":
+            spec = GAMES[sc["game"]]
+            weave = spec["type"] == "weave"
+            opts = [("Begin" if weave else "Play", lambda: self.mini_start(sc["game"], False, sc["art"])),
+                    ("Choose for me, and let me hear it" if weave else "Play a shorter, easier game", lambda: self.mini_start(sc["game"], None if weave else True, sc["art"])),
+                    (sc["skip"], self.mini_skip)]
+            self.show_page("Mini Game: " + sc["title"], (before + "\n\n" if before else "") + text + "\n\nHow to play: " + spec["how"] + self.again_tip(spec), opts, sc["art"], sc["sound"], mc=3)
         else:
-            answers, ways = s.menu()
-            opts = [(c["label"], lambda i=i: self.choose(i)) for i, c in answers + ways]
-            mc = len(opts)   # the way back is one of the answers too
+            opts = [(s.fill(c["label"]), lambda i=i: self.choose(i)) for i, c in s.menu()]
+            mc = len(opts)
             if sc.get("ending"):
                 opts, mc = [("Go to the title page", self.title_page)], 0
             self.show_page(sc["title"], (before + "\n\n" if before else "") + text, opts, sc["art"], sc["sound"], sc.get("music", False), mc=mc)
@@ -459,7 +568,7 @@ class Game(Gtk.ApplicationWindow):
         text = " ".join(t for t, _s in results)
         if b.result in ("won", "peace"):
             reward = b.finish()
-            self.state["node"] = SCENES[self.state["node"]]["win"]
+            self.state.move(SCENES[self.state["node"]]["win"])
             self.saved = self.state.dumps()
             self.save()
             self.battle = None
@@ -481,27 +590,6 @@ class Game(Gtk.ApplicationWindow):
         self.state.heal(999)
         self.state.add_grace(99)
         self.go("By the grace of God, you rise.", self.tries + 1)
-
-    # -------------------------------------------------------------- cave
-    def cave_page(self, before=""):
-        c = self.cave
-        self.show_page("The Maze in the Dark", (before + "\n\n" if before else "") + f"{c.text}\n\nTurns left to find: {c.left}. Which way?",
-                       [("Go left", lambda: self.cave_go("left")), ("Go straight ahead", lambda: self.cave_go("ahead")),
-                        ("Go right", lambda: self.cave_go("right"))], "mine", "water-" + c.way)
-
-    def cave_go(self, way):
-        ok = self.cave.go(way)
-        if not self.cave.left:
-            self.state["node"] = SCENES["cave"]["win"]
-            self.go("The water is at your feet. You have found the way!")
-        elif ok:
-            self.sounds.play("right")
-            self.cave_page("Yes! The water is louder here.")
-        else:
-            self.sounds.play("wrong")
-            for h in self.state["hp"]:
-                self.state["hp"][h] = max(1, self.state["hp"][h] - 1)
-            self.cave_page("Your cane finds a wall. You bump your elbows, and turn back.")
 
     # -------------------------------------------------------- side pages
     def show_status(self):
@@ -665,7 +753,7 @@ class Game(Gtk.ApplicationWindow):
         else:
             fn = {"s": self.save_page, "r": self.repeat, "t": self.show_status, "j": self.show_journal, "h": self.show_help, "f1": self.show_help,
                   "f2": self.show_settings, "m": self.toggle_music, "escape": self.hush,
-                  "p": self.show_picture}.get(key)
+                  "p": self.show_picture, "l": self.listen_again}.get(key)
         if fn:
             fn()
             return True

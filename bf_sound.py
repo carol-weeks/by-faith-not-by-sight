@@ -1,6 +1,6 @@
 """Sound effects and music. Everything is made by the program; there are no recordings.
 The music is "Amazing Grace" (tune "New Britain", 1829), which is in the public domain.
-Copyright (C) 2026 carol. GNU AGPL version 3 or later.
+Copyright (C) 2026 Carol and Josh (jhdrummer3). GNU AGPL version 3 or later.
 """
 import array
 import sys
@@ -127,7 +127,50 @@ RECIPES = {
     "wrong": lambda: chime(294, 220, gap=0.18, dur=0.4, vol=0.25),
     "right": lambda: chime(587, 784, gap=0.1, dur=0.4, vol=0.2),
     "grace": lambda: hymn(0.62),
+    # 2.0: the mini games
+    "note-low": lambda: ring(262),
+    "note-mid": lambda: ring(392),
+    "note-high": lambda: ring(587),
+    "peck": lambda: repeat(thump(420, 0.35), [k * 0.075 + o for o in (0, .9) for k in range(8)]),
+    "fiddle-high": lambda: slide((440, 554, 659, 880, 1109, 1319)),
+    "fiddle-low": lambda: slide((659, 554, 440, 330, 247, 196)),
+    "splash": lambda: mix((0, noise(0.5, 0.45, 7, 3)), (0.12, tone(500, 0.12, 0.2, 18, 1100)), (0.3, tone(700, 0.1, 0.14, 20, 1300))),
+    "cry-short": lambda: repeat(cry(0.28, 520, 640), (0, .42, .84)),
+    "cry-long": lambda: mix((0, cry(1.7, 600, 330))),
 }
+
+
+def ring(f):
+    return mix((0, tone(f, 1.1, .3, 3)), (0, tone(f * 2.4, .7, .08, 5)))
+
+
+def slide(notes):
+    return mix(*((i * .15, tone(f, .24, .2, 2, attack=.03)) for i, f in enumerate(notes)))
+
+
+def cry(dur, lo, hi):
+    """A baby's wail: a wavering, buzzing voice."""
+    n, out, ph = int(RATE * dur), [], 0.0
+    for i in range(n):
+        t = i / n
+        ph += 2 * math.pi * (lo + (hi - lo) * t + 22 * math.sin(2 * math.pi * 7 * i / RATE)) / RATE
+        out.append((math.sin(ph) + .6 * math.sin(2 * ph) + .4 * math.sin(3 * ph) + .2 * math.sin(4 * ph)) * .16 * math.sin(math.pi * min(1, t * 1.02)) ** .5)
+    return out
+
+
+def little_bell():
+    return repeat(mix((0, tone(2093, .3, .3, 10)), (0, tone(3300, .2, .08, 14))), (0, .17, .34, .9, 1.07))
+
+
+def giggle():
+    return mix(*((t, tone(f, .1, .42, 9, f * 1.25, attack=.02)) for t, f in
+                 ((0, 700), (.13, 820), (.26, 760), (.39, 900), (.85, 980), (.97, 1100), (1.09, 1020), (1.21, 1200))))
+
+
+# sounds that come from a side: (recipe, has a far away version too)
+PLACED = {"water": (water, False), "lamb": (little_bell, True), "giggle": (giggle, True)}
+SIDES = {"left": (1, 0.06), "ahead": (.7, .7), "right": (0.06, 1)}
+NAMES = set(RECIPES) | {f"{n}-{side}{far}" for n, (_r, two) in PLACED.items() for side in SIDES for far in (("", "-far") if two else ("",))}
 
 
 class Sounds:
@@ -150,9 +193,11 @@ class Sounds:
             for name, recipe in RECIPES.items():
                 if not os.path.exists(self.path(name)):
                     self.write(name, recipe(), 1, 1)
-            for way, l, r in (("left", 1, 0.06), ("ahead", .7, .7), ("right", 0.06, 1)):
-                if not os.path.exists(self.path("water-" + way)):
-                    self.write("water-" + way, water(), l, r)
+            for name, (recipe, two) in PLACED.items():
+                for side, (l, r) in SIDES.items():
+                    for far, loud in (("", 1), ("-far", .45)) if two else (("", 1),):
+                        if not os.path.exists(self.path(f"{name}-{side}{far}")):
+                            self.write(f"{name}-{side}{far}", recipe(), l * loud, r * loud)
         except OSError:
             self.ok = False
 
