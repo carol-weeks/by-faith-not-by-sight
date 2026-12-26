@@ -661,7 +661,7 @@ const STORY = {
    "kind": "game",
    "title": "Memory Match",
    "art": "town",
-   "text": "On the counter is a set of cards with raised pictures. \"I made them for my niece,\" says Mister Ortega. \"Three cards at a time. Would you try them?\"",
+   "text": "On the counter is a set of cards with raised pictures. \"I made them for my niece,\" says Mister Ortega. \"Every card has a twin. Would you try them?\"",
    "game": "match",
    "win": "c2",
    "gain": "wisdom",
@@ -2077,15 +2077,14 @@ const STORY = {
   "match": {
    "type": "match",
    "name": "Memory Match",
-   "n": 6,
-   "unit": "pairs",
-   "how": "Three cards lie face down, and you hear what is on each one. Remember them! Then find the twin of the card in your hand. Each time you find a pair, a new card is laid in its place.",
+   "unit": "stars",
+   "how": "Six cards lie face down, three in the top row and three in the bottom row. Turn over a card in the top row, and then turn over a card in the bottom row. If the two cards match, you keep the pair. If not, both turn face down again, so remember where they were! Find all the pairs.",
    "yes": [
-    "A pair!",
-    "\"What a memory!\" says Mister Ortega.",
+    "They match! You keep the pair.",
+    "They match! \"What a memory!\" says Mister Ortega.",
     "Snap! They match."
    ],
-   "no": "Not that one.",
+   "no": "They do not match. Both cards turn face down again.",
    "cards": [
     [
      "a bell",

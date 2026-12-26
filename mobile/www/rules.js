@@ -255,7 +255,7 @@ class MiniGame {
     else if (this.type === "cross") {
       this.puzzle = oneOf(sp.puzzles.filter(p => !!p.short === short)); this.rounds = mixUp([...this.puzzle.rows]); this.letters = []; this.total = this.rounds.length + 1;
     } else if (this.type === "match") {
-      this.total = short ? 3 : sp.n; this.deck = mixUp([...sp.cards]).slice(0, 3 + this.total); this.table = [0, 1, 2].map(() => this.deck.pop()); this.fresh = null;
+      this.boards = short ? 1 : 2; this.deck = mixUp([...sp.cards]).slice(0, 3 * this.boards); this.total = 3; this.flips = 0;
     } else if (this.type === "tune") { this.lengths = short ? [2, 2, 3] : [2, 3, 4]; this.total = 3; }
     else if (this.type === "seek") {
       this.total = 3; this.steps = 0; this.x = oneOf(short ? [-1, 1] : [-2, -1, 1, 2]); this.y = short ? 1 : roll(2, 3);
@@ -286,12 +286,10 @@ class MiniGame {
         this.mix([this.puzzle.final, ...this.puzzle.wrong]);
       }
     } else if (this.type === "match") {
-      this.tries = 0; this.right = oneOf([0, 1, 2].filter(i => i !== this.fresh));   // never the card that was named just now
-      let told;
-      if (this.fresh === null) { told = this.table.map((c, i) => `Card ${i + 1} is ${c[0]}.`).join(" ") + " Remember them!"; this.sounds = this.table.map(c => c[1]); }
-      else { told = `The new card ${this.fresh + 1} is ${this.table[this.fresh][0]}.`; this.sounds = [this.table[this.fresh][1]]; }
-      this.ask = `In your hand is ${this.table[this.right][0]}. Where is its twin?`; this.text = `${told} ${this.ask}`;
-      this.options = ["Card 1", "Card 2", "Card 3"];
+      // a new board: the same 3 cards in the top row and in the bottom row
+      const cards = [0, 1, 2].map(() => this.deck.pop());
+      this.rows = [mixUp([...cards]), mixUp([...cards])]; this.left = [[0, 1, 2], [0, 1, 2]]; this.first = null;
+      this.deal(this.boards > 1 ? `Board ${this.at + 1} of ${this.boards}. ` : "");
     } else if (this.type === "tune") { this.seq = Array.from({ length: this.lengths[this.at] }, () => roll(0, 2)); this.tries = 0; this.hear(); }
     else if (this.type === "seek") this.place();
     else if (this.type === "maze") {
@@ -302,6 +300,17 @@ class MiniGame {
   }
   // put 3 answers in a new order; the first one is right
   mix(answers) { const order = mixUp([0, 1, 2]); this.right = order.indexOf(0); this.options = order.map(k => answers[k]); }
+  // memory match: ask for the next card
+  deal(before = "") {
+    const row = this.first === null ? 0 : 1, n = this.left[0].length;
+    if (!row) { this.text = `${before}${n} pair${n > 1 ? "s" : ""} to find. Turn over a card in the top row.`; this.right = 0; }
+    else {
+      const card = this.rows[0][this.first];
+      this.text = `Now turn over a card in the bottom row. Where is the other card with ${card[0]}?`;
+      this.right = this.left[1].findIndex(p => this.rows[1][p] === card);
+    }
+    this.options = this.left[row].map(p => `${row ? "Bottom" : "Top"} card ${p + 1}`); this.sounds = [];
+  }
   hear() {
     const sp = this.spec; this.pos = 0;
     this.text = `Tune ${this.at + 1} of ${this.total}. Listen: ${this.seq.map(n => sp.notes[n].split(" ")[0].toLowerCase()).join(", ")}. Now play it back. Which one is first?`;
@@ -336,8 +345,24 @@ class MiniGame {
       } else say += ` The final word is ${word}!`;
       this.next();
     } else if (this.type === "match") {
-      if (i === this.right) { if (!this.tries) this.score++; say = oneOf(sp.yes); sound = "right"; this.fresh = i; this.table[i] = this.deck.pop(); this.next(); }
-      else { this.tries++; say = `${sp.no} Card ${i + 1} is ${this.table[i][0]}. You turn it back.`; sound = "wrong"; this.text = this.ask; this.sounds = []; }
+      sound = "page";                            // a card turns over, and then you hear what it is
+      if (this.first === null) {
+        this.first = this.left[0][i]; const card = this.rows[0][this.first];
+        say = `Top card ${this.first + 1} is ${card[0]}.`; this.deal(); this.sounds = [card[1]];
+      } else {
+        this.flips++;
+        const place = this.left[1][i], card = this.rows[1][place], found = card === this.rows[0][this.first];
+        say = `Bottom card ${place + 1} is ${card[0]}. ` + (found ? oneOf(sp.yes) : sp.no);
+        if (found) { this.left[0] = this.left[0].filter(p => p !== this.first); this.left[1] = this.left[1].filter(p => p !== place); }
+        this.first = null;
+        if (this.left[0].length) { this.deal(); this.sounds = [card[1], found ? "right" : "wrong"]; }
+        else if (++this.at < this.boards) { say += " The board is empty! Here is a new one."; this.turn(); this.sounds = [card[1], "right"]; }
+        else {
+          // a player who remembers every card needs 5 tries for a board at most
+          this.score = this.flips <= 5 * this.boards ? 3 : this.flips <= 8 * this.boards ? 2 : 1;
+          this.over = true; this.sounds = []; say += ` That was the last pair. You needed ${this.flips} tries.`;
+        }
+      }
     } else if (this.type === "tune") {
       if (i === this.seq[this.pos]) {
         sound = sp.sounds[i];

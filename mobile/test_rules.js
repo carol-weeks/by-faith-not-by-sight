@@ -16,8 +16,8 @@ function best(g) {
 function playMini(key, good, short) {
   const g = new MiniGame(key, short);
   for (let n = 0; n < 400 && !g.over; n++) {
-    check(g.options.length === 3 && new Set(g.options).size === 3, "3 options " + key); check(g.sounds.every(s => sounds.has(s)), "sounds " + key);
-    const [, snd] = g.pick(good ? best(g) : oneOf([0, 1, 2])); check(sounds.has(snd), "sound " + key);
+    check((g.options.length === 3 || (g.type === "match" && g.options.length)) && new Set(g.options).size === g.options.length, "3 options " + key); check(g.sounds.every(s => sounds.has(s)), "sounds " + key);
+    const [, snd] = g.pick(good ? best(g) : oneOf(g.options.map((_, i) => i))); check(sounds.has(snd), "sound " + key);
   }
   check(g.over && g.score >= 0 && g.score <= g.total, "over " + key); check(!good || g.perfect, "perfect " + key); check(!/[{}]|undefined/.test(g.result()), "result " + key);
   return g;

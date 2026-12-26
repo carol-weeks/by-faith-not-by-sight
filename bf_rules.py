@@ -479,10 +479,9 @@ class MiniGame:
             self.rounds = rng_sample(self.rng, self.puzzle["rows"], len(self.puzzle["rows"]))
             self.letters, self.total = [], len(self.rounds) + 1
         elif self.type == "match":
-            self.total = 3 if short else sp["n"]
-            self.deck = rng_sample(self.rng, sp["cards"], 3 + self.total)
-            self.table = [self.deck.pop() for _ in range(3)]
-            self.new = None         # the place of the newest card
+            self.boards = 1 if short else 2
+            self.deck = rng_sample(self.rng, sp["cards"], 3 * self.boards)
+            self.total, self.flips = 3, 0
         elif self.type == "tune":
             self.lengths = [2, 2, 3] if short else [2, 3, 4]
             self.total = len(self.lengths)
@@ -536,18 +535,12 @@ class MiniGame:
                              f"The clue is: {self.puzzle['clue']} What is the final word?")
                 self.mix([self.puzzle["final"], *self.puzzle["wrong"]])
         elif self.type == "match":
-            self.tries = 0
-            old = [i for i in range(3) if i != self.new]
-            self.right = rng.choice(old)          # never the card that was named just now
-            if self.new is None:
-                told = " ".join(f"Card {i + 1} is {c[0]}." for i, c in enumerate(self.table)) + " Remember them!"
-                self.sounds = [c[1] for c in self.table]
-            else:
-                told = f"The new card {self.new + 1} is {self.table[self.new][0]}."
-                self.sounds = [self.table[self.new][1]]
-            self.ask = f"In your hand is {self.table[self.right][0]}. Where is its twin?"
-            self.text = f"{told} {self.ask}"
-            self.options = ["Card 1", "Card 2", "Card 3"]
+            # a new board: the same 3 cards in the top row and in the bottom row
+            cards = [self.deck.pop() for _ in range(3)]
+            self.rows = [rng_sample(rng, cards, 3), rng_sample(rng, cards, 3)]
+            self.left = [[0, 1, 2], [0, 1, 2]]      # the places that still have a card
+            self.first = None                       # the place of the card turned over in the top row
+            self.deal(f"Board {self.at + 1} of {self.boards}. " if self.boards > 1 else "")
         elif self.type == "tune":
             self.seq = [rng.randrange(3) for _ in range(self.lengths[self.at])]
             self.tries = 0
@@ -572,6 +565,20 @@ class MiniGame:
         self.rng.shuffle(order)
         self.right = order.index(0)
         self.options = [answers[k] for k in order]
+
+    def deal(self, before=""):
+        """Memory match: ask for the next card."""
+        row = 0 if self.first is None else 1
+        n = len(self.left[0])
+        if row == 0:
+            self.text = before + f"{n} pair{'s' if n > 1 else ''} to find. Turn over a card in the top row."
+            self.right = 0
+        else:
+            card = self.rows[0][self.first]
+            self.text = f"Now turn over a card in the bottom row. Where is the other card with {card[0]}?"
+            self.right = next(k for k, p in enumerate(self.left[1]) if self.rows[1][p] == card)
+        self.options = [f"{'Bottom' if row else 'Top'} card {p + 1}" for p in self.left[row]]
+        self.sounds = []
 
     def hear(self):
         """Play the whole tune from the start."""
@@ -642,16 +649,40 @@ class MiniGame:
                 say += f" The final word is {word}!"
             self.next()
         elif self.type == "match":
-            if i == self.right:
-                self.score += not self.tries
-                say, sound = self.rng.choice(sp["yes"]), "right"
-                self.new = i
-                self.table[i] = self.deck.pop()
-                self.next()
+            sound = "page"                          # a card turns over, and then you hear what it is
+            if self.first is None:
+                self.first = self.left[0][i]
+                card = self.rows[0][self.first]
+                say = f"Top card {self.first + 1} is {card[0]}."
+                self.deal()
+                self.sounds = [card[1]]
             else:
-                self.tries += 1
-                say, sound = f"{sp['no']} Card {i + 1} is {self.table[i][0]}. You turn it back.", "wrong"
-                self.text, self.sounds = self.ask, []
+                self.flips += 1
+                place, top = self.left[1][i], self.rows[0][self.first]
+                card = self.rows[1][place]
+                say = f"Bottom card {place + 1} is {card[0]}. "
+                found = card == top
+                if found:
+                    say += self.rng.choice(sp["yes"])
+                    self.left[0].remove(self.first)
+                    self.left[1].remove(place)
+                else:
+                    say += sp["no"]
+                self.first = None
+                if self.left[0]:
+                    self.deal()
+                    self.sounds = [card[1], "right" if found else "wrong"]
+                else:
+                    self.at += 1
+                    if self.at < self.boards:
+                        say += " The board is empty! Here is a new one."
+                        self.turn()
+                        self.sounds = [card[1], "right"]
+                    else:
+                        # a player who remembers every card needs 5 tries for a board at most
+                        self.score = 3 if self.flips <= 5 * self.boards else 2 if self.flips <= 8 * self.boards else 1
+                        self.over, self.sounds = True, []
+                        say += f" That was the last pair. You needed {self.flips} tries."
         elif self.type == "tune":
             if i == self.seq[self.pos]:
                 self.pos += 1
