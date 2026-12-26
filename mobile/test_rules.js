@@ -7,7 +7,7 @@ for (const s of sounds) check(fs.existsSync(`${www}/sounds/${s}.wav`), "no sound
 for (const sc of Object.values(SCENES)) { check(fs.existsSync(`${www}/pictures/${sc.art}.png`), "no picture " + sc.art); check(!sc.sound || sounds.has(sc.sound), "sound " + sc.sound); }
 // what a player who listens well would do
 function best(g) {
-  if (g.type === "quiz" || g.type === "cue") return g.right;
+  if (["quiz", "cue", "hunt", "cross", "match"].includes(g.type)) return g.right;
   if (g.type === "tune") return g.seq[g.pos];
   if (g.type === "seek") return g.text.includes("straight ahead") ? 1 : g.text.includes("on your left") ? 0 : 2;
   if (g.type === "maze") { const l = g.text.split(/(?=On the |Straight )/).find(x => x.includes("chuckles")); return l.includes("left") ? 0 : l.includes("right") ? 2 : 1; }
