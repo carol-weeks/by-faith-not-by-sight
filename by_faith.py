@@ -31,7 +31,7 @@ from bf_sound import Sounds  # noqa: E402
 from bf_story import FOES, GAMES, SCENES  # noqa: E402
 
 APP_NAME = "By Faith, Not by Sight"
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 SLUG = "by-faith-not-by-sight"
 SAVE = os.path.join(GLib.get_user_data_dir(), SLUG, "save.json")
 SLOTS = [os.path.join(GLib.get_user_data_dir(), SLUG, f"save-{n}.json") for n in (1, 2, 3)]
@@ -387,9 +387,9 @@ class Game(Gtk.ApplicationWindow):
 
     def mini_turn(self, before):
         m = self.mini
-        where = f"{m.at + 1} of {m.total}. " if m.type not in ("tune", "seek", "maze") else ""
+        where = f"{m.at + 1} of {m.total}. " if m.type not in ("tune", "seek", "maze", "match") else ""
         self.show_page(m.spec["name"], (before + "\n\n" if before else "") + where + m.text,
-                       [(o, lambda i=i: self.mini_pick(i)) for i, o in enumerate(m.options)], self.mini_art, mc=3,
+                       [(o, lambda i=i: self.mini_pick(i)) for i, o in enumerate(m.options)], self.mini_art, mc=len(m.options),
                        wait=700 + 650 * len(m.sounds) if m.sounds else 450)
         self.turn_sounds(450)
 

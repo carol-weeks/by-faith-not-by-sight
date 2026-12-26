@@ -52,9 +52,10 @@ def play_mini(key, rng, how, short=False):
     for n in range(400):
         if g.over:
             break
-        assert len(g.options) == 3 and len(set(g.options)) == 3, (key, g.options)
+        # the pairs that were found are gone from a memory match board
+        assert (len(g.options) == 3 or g.type == "match" and g.options) and len(set(g.options)) == len(g.options), (key, g.options)
         assert g.text and set(g.sounds) <= NAMES, (key, g.sounds)
-        say, sound = g.pick(best(g) if how == "good" else rng.randrange(3))
+        say, sound = g.pick(best(g) if how == "good" else rng.randrange(len(g.options)))
         assert sound in NAMES, (key, sound)
         assert ".." not in say, say
     assert g.over and 0 <= g.score <= g.total, key
@@ -128,14 +129,26 @@ def check_words():
             row = g.row.replace(", ", "")
             assert [o.upper() in row for o in g.options].count(True) == 1 and g.options[g.right].upper() in row
             g.pick(g.right)
-        # memory match can be played from what was said, without looking at the answer
-        g, known = MiniGame("match", i % 2 == 0, random.Random(i)), {}
+        # memory match: a player who only remembers what was said always gets a perfect game
+        g, said, tops, bottoms, top = MiniGame("match", i % 2 == 0, random.Random(i)), "", {}, {}, None
         while not g.over:
-            known.update(re.findall(r"[Cc]ard (\d) is (an? \w+)", g.text))
-            held = re.search(r"In your hand is (an? \w+)", g.text)[1]
-            assert len(set(known.values())) == 3
-            g.pick(next(int(k) - 1 for k, v in known.items() if v == held))
-        assert g.perfect
+            assert 1 <= len(g.options) <= 3
+            row = [int(o[-1]) for o in g.options]
+            if g.options[0].startswith("Top"):
+                pick = row[0]
+            else:
+                known = [p for p in row if bottoms.get(p) == tops[top]]
+                pick = known[0] if known else next(p for p in row if p not in bottoms)
+            board = g.at
+            is_top = g.options[0].startswith("Top")
+            said, _s = g.pick(row.index(pick))
+            name = re.search(r"card (\d) is (an? \w+)", said)
+            assert int(name[1]) == pick
+            (tops if is_top else bottoms)[pick] = name[2]
+            top = pick
+            if g.at != board:
+                tops, bottoms = {}, {}
+        assert g.perfect, g.flips
 
 
 def main():

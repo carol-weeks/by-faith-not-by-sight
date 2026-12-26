@@ -77,7 +77,7 @@ FOES = {
 # type "cue":   the same 3 answers every round; rounds of (what you hear, number of the right answer, sound)
 # type "tune":  hear notes, and play them back
 # type "seek":  walk toward a sound      type "maze": follow the running water
-# type "match": remember 3 cards          type "hunt": find a word in a row of letters
+# type "match": turn over two cards, and find the pairs          type "hunt": find a word in a row of letters
 # type "cross": every answer gives a letter (counted from 1) of the final word
 # type "weave": nothing is right or wrong; three pieces make something of your own
 GAMES["ears"] = dict(
@@ -236,10 +236,10 @@ GAMES["hide"] = dict(
     found="\"Found you!\" Two warm little bodies tumble into your arms, laughing.")
 
 GAMES["match"] = dict(
-    type="match", name="Memory Match", n=6, unit="pairs",
-    how="Three cards lie face down, and you hear what is on each one. Remember them! Then find the twin of the card in your hand. Each time you find a pair, a new card is laid in its place.",
-    yes=("A pair!", "\"What a memory!\" says Mister Ortega.", "Snap! They match."),
-    no="Not that one.",
+    type="match", name="Memory Match", unit="stars",
+    how="Six cards lie face down, three in the top row and three in the bottom row. Turn over a card in the top row, and then turn over a card in the bottom row. If the two cards match, you keep the pair. If not, both turn face down again, so remember where they were! Find all the pairs.",
+    yes=("They match! You keep the pair.", "They match! \"What a memory!\" says Mister Ortega.", "Snap! They match."),
+    no="They do not match. Both cards turn face down again.",
     cards=[("a bell", "bell"), ("a horse", "hooves"), ("a baby", "baby"), ("a clock", "tick"), ("a bird", "birds"), ("a fiddle", "fiddle"),
            ("a storm", "thunder"), ("a creek", "water"), ("a campfire", "fire"), ("a lamb", "lamb-ahead"), ("a cricket", "crickets"), ("a fish", "splash")])
 GAMES["fill"] = dict(
@@ -593,7 +593,7 @@ He puts the best things into your hands, one after another. Then he lowers his v
   C("Ask him to pray for you", "g_match", "\"Every night already,\" says Mister Ortega. He tucks a hymn page into your bag, and he will not take a penny for it.", item="hymn", faith=1), sound="door", flag="v_store1")
 
 G("g_match", "match", "town", """
-On the counter is a set of cards with raised pictures. "I made them for my niece," says Mister Ortega. "Three cards at a time. Would you try them?"
+On the counter is a set of cards with raised pictures. "I made them for my niece," says Mister Ortega. "Every card has a twin. Would you try them?"
 """, "c2", "wisdom", "bandage", skip="Thank him, and go on", sound="page")
 
 S("supper", "Eleven Years", "home", """
