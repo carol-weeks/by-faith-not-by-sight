@@ -17,11 +17,11 @@ import bf_story
 HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, "mobile", "www")
 
-story = dict(SCENES=bf_story.SCENES, FOES=bf_story.FOES, ITEMS=bf_story.ITEMS, ENDINGS=bf_story.ENDINGS,
+story = dict(SCENES=bf_story.SCENES, GAMES=bf_story.GAMES, WORDS=bf_story.WORDS, MOVED=bf_story.MOVED, USUAL=bf_story.USUAL, FOES=bf_story.FOES, ITEMS=bf_story.ITEMS, ENDINGS=bf_story.ENDINGS,
              DIFFICULTY=bf_rules.DIFFICULTY, PICTURES={k: v[3] for k, v in bf_art.ART.items()},
-             SOUNDS=sorted(bf_sound.RECIPES) + ["water-left", "water-ahead", "water-right"])
+             SOUNDS=sorted(bf_sound.NAMES))
 with open(os.path.join(WWW, "story.js"), "w", encoding="utf-8") as f:
-    f.write("// Made by make_mobile.py from bf_story.py. Copyright (C) 2026 carol. GNU AGPL v3 or later.\n\"use strict\";\nconst STORY = "
+    f.write("// Made by make_mobile.py from bf_story.py. Copyright (C) 2026 Carol and Josh (jhdrummer3). GNU AGPL v3 or later.\n\"use strict\";\nconst STORY = "
             + json.dumps(story, indent=1, ensure_ascii=False) + ";\n")
 
 

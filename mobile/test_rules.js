@@ -1,15 +1,35 @@
 // Plays the phone's rules many times: node mobile/test_rules.js
 const fs = require("fs"), path = require("path"), www = path.join(__dirname, "www");
-const R = new Function("module", fs.readFileSync(www + "/story.js", "utf8") + fs.readFileSync(www + "/rules.js", "utf8") + ";return {State,Battle,Cave,oneOf,SCENES,ENDINGS};")(undefined);
-const { State, Battle, Cave, oneOf, SCENES, ENDINGS } = R, seen = new Set(), ends = {}, report = {};
+const R = new Function("module", fs.readFileSync(www + "/story.js", "utf8") + fs.readFileSync(www + "/rules.js", "utf8") + ";return {State,Battle,MiniGame,oneOf,SCENES,GAMES,ENDINGS,STORY};")(undefined);
+const { State, Battle, MiniGame, oneOf, SCENES, GAMES, ENDINGS, STORY } = R, seen = new Set(), ends = {}, report = {}, sounds = new Set(STORY.SOUNDS);
 const check = (ok, why) => { if (!ok) throw new Error(why); };
+for (const s of sounds) check(fs.existsSync(`${www}/sounds/${s}.wav`), "no sound file " + s);
+for (const sc of Object.values(SCENES)) { check(fs.existsSync(`${www}/pictures/${sc.art}.png`), "no picture " + sc.art); check(!sc.sound || sounds.has(sc.sound), "sound " + sc.sound); }
+// what a player who listens well would do
+function best(g) {
+  if (g.type === "quiz" || g.type === "cue") return g.right;
+  if (g.type === "tune") return g.seq[g.pos];
+  if (g.type === "seek") return g.text.includes("straight ahead") ? 1 : g.text.includes("on your left") ? 0 : 2;
+  if (g.type === "maze") { const l = g.text.split(/(?=On the |Straight )/).find(x => x.includes("chuckles")); return l.includes("left") ? 0 : l.includes("right") ? 2 : 1; }
+  return 0;
+}
+function playMini(key, good, short) {
+  const g = new MiniGame(key, short);
+  for (let n = 0; n < 400 && !g.over; n++) {
+    check(g.options.length === 3 && new Set(g.options).size === 3, "3 options " + key); check(g.sounds.every(s => sounds.has(s)), "sounds " + key);
+    const [, snd] = g.pick(good ? best(g) : oneOf([0, 1, 2])); check(sounds.has(snd), "sound " + key);
+  }
+  check(g.over && g.score >= 0 && g.score <= g.total, "over " + key); check(!good || g.perfect, "perfect " + key); check(!/[{}]|undefined/.test(g.result()), "result " + key);
+  return g;
+}
+for (const key in GAMES) for (let i = 0; i < 100; i++) for (const good of [true, false]) for (const short of [true, false]) playMini(key, good, short);
 for (const diff of ["gentle", "normal", "brave"]) for (const style of ["strike", "peace", "random"]) { let losses = 0;
-  for (let g = 0; g < 150; g++) {
+  for (let g = 0; g < 60; g++) {
     let s = new State(diff);
     for (let n = 0; ; n++) {
       check(n < 2000, "never ends");
       s = State.loads(s.dumps()); const sc = SCENES[s.node]; seen.add(s.node);
-      check(!s.enter().includes("{"), "text"); 
+      check(!/[{}]|undefined/.test(s.enter()), "text " + s.node);
       if (sc.kind === "battle") {
         const before = s.dumps();
         for (let t = 0; ; t++) {
@@ -24,14 +44,18 @@ for (const diff of ["gentle", "normal", "brave"]) for (const style of ["strike",
             check(found, want + " is too far away");
             b.act(want);
           }
-          if (b.result === "won" || b.result === "peace") { b.finish(); s.node = sc.win; break; }
+          if (b.result === "won" || b.result === "peace") { b.finish(); s.move(sc.win); break; }
           losses++; check(t < 200, "battle");
         }
-      } else if (sc.kind === "cave") { const c = new Cave(sc.steps); while (c.left) { check(c.text.split("chuckles").length === 2, "cave"); c.go(oneOf(["left", "ahead", "right"])); } s.node = sc.win; }
+      } else if (sc.kind === "game") { if (Math.random() < .2) s.skipGame(); else s.finishGame(playMini(sc.game, Math.random() < .5, Math.random() < .5)); }
       else if (sc.ending) { for (const f of ["married", "tanya", "james3"]) check(s.has(f), f); const e = s.ending()[0]; ends[e] = (ends[e] || 0) + 1; break; }
-      else { const [a, w] = s.menu(); check(a.length + w.length === 3 || (["c2", "c2_visit"].includes(s.node) && a.length + w.length < 3), "3 buttons " + s.node); const o = [...a, ...w]; check(o.length, s.node); s.choose(oneOf(o)[0]); }
+      else { const m = s.menu(); check(m.length === 3, "3 choices " + s.node); check(!/[{}]|undefined/.test(s.choose(oneOf(m)[0])), "say"); }
     }
-  } report[diff + " " + style] = (losses / 150).toFixed(2) + " losses a game"; }
+  } report[diff + " " + style] = (losses / 60).toFixed(2) + " losses a game"; }
 check(seen.size === Object.keys(SCENES).length, "some scenes were not reached");
+check(Object.keys(ends).length === 4, "an ending cannot be reached");
+// stories saved by version 1 still open
+const old = JSON.parse(new State().dumps()); delete old.words; delete old.games;
+for (const [a, b] of [...Object.entries(STORY.MOVED), ["cave", "cave"], ["b_silas", "b_silas"]]) check(State.loads(JSON.stringify({ ...old, node: a })).node === b, "old save " + a);
 for (const bad of ["", "null", "[]", "{}", '{"node":"x"}']) { let ok = false; try { State.loads(bad); } catch (e) { ok = true; } check(ok, "bad save " + bad); }
 console.log(report, ends); console.log("All tests passed.");

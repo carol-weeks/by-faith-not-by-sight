@@ -1,10 +1,14 @@
-// By Faith, Not by Sight for Android: the screens. Copyright (C) 2026 carol. GNU AGPL v3 or later.
+// By Faith, Not by Sight for Android: the screens. Copyright (C) 2026 Carol and Josh (jhdrummer3). GNU AGPL v3 or later.
 "use strict";
 const $ = id => document.getElementById(id), native = window.AppNative || null;
 const NAME = "By Faith, Not by Sight";
-const HELP = `By Faith, Not by Sight is a story you play by making choices.
+const HELP = `By Faith, Not by Sight is a story that you help to tell.
 
-Each page has the story first, and then your choices as buttons. Each choice in the story is a multiple choice with 3 answers, never more. When you choose a place in town, there are 2 places and a button to go back to the town square. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
+Every part of the story asks you a question, with 3 choices. With TalkBack, swipe right to move through them, and double tap to choose. The game saves by itself after every scene.
+
+The story remembers you. A carving, a song, a favorite place, a promise: the things you choose come back later, and in your ending.
+
+Mini games: there are 16 along the way, and you can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
 
 The buttons at the bottom of every page save your story in one of three places, repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
@@ -62,7 +66,7 @@ document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? 
 
 // ---------------------------------------------------------------- pages
 let page = null, side = false, spoken = "", art = "sunrise", described = "";
-let state = null, battle = null, cave = null, saved = "", beforeBattle = "", tries = 0;
+let state = null, battle = null, mini = null, saved = "", beforeBattle = "", tries = 0;
 function make(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function button(text, fn) { return make("button", { type: "button", textContent: text, onclick: fn }); }
 
@@ -105,12 +109,13 @@ function show(p) {
   if (p.sound) play(p.sound);
   if (p.music) playMusic();
   const now = spoken;
-  setTimeout(() => { if (now === spoken) speak(spoken); }, p.sound ? 700 : 50);
+  setTimeout(() => { if (now === spoken) speak(spoken); }, p.wait || (p.sound ? 700 : 50));
 }
 function goBack() { show({ ...page, sound: null, music: false }); }
 function sidePage(title, text, extra, options = [], sound) { hush(); show({ title, text, extra, sound, side: true, options: [...options, ["Go back", goBack]] }); }
 function repeat() {
-  speak(spoken);
+  const n = mini && !side ? mini.sounds.length : 0, now = spoken;
+  if (n) { hush(); turnSounds(0); setTimeout(() => { if (now === spoken) speak(spoken); }, 250 + 650 * n); } else speak(spoken);
   const s = $("main").querySelector(".story"); s.blur(); setTimeout(() => s.focus(), 100);
   scrollTo(0, 0);
 }
@@ -122,16 +127,58 @@ window.appBack = () => {
 };
 
 function titlePage() {
-  battle = cave = null;
-  const options = [];
-  if (store.get("save")) options.push(["Continue your story", loadGame]);
-  if (SLOTS.some(k => store.get(k))) options.push(["Open a story you saved", loadPage]);
-  options.push(["Begin a new story", newPage], ["How to play", helpPage], ["Settings", settingsPage]);
-  show({ title: NAME, text: "A story of love, faith and courage in the 1800s.\n\nSara and James are both blind. Together they will face outlaws, find love, and walk by the grace of God.\n\n\"For we walk by faith, not by sight.\" Second Corinthians 5:7.", options, art: "sunrise", music: true });
+  battle = mini = null;
+  const has = store.get("save");
+  show({ title: NAME, text: "A story of love, faith and courage in the 1800s. You help to tell it.\n\nSara and James are both blind. Together they will face outlaws, find love, play a great many games, and walk by the grace of God.\n\n\"For we walk by faith, not by sight.\" Second Corinthians 5:7.",
+    options: [...(has ? [["Continue your story", loadGame]] : []), ["Begin a new story", () => newPage()], ...(has ? [] : [["How to play", helpPage]]), ["More: mini games and saved stories", morePage]], art: "sunrise", music: true });
 }
-function newPage() {
-  show({ title: "A New Story", text: "How hard should the battles be?" + (store.get("save") ? " This replaces the story under Continue. Stories in your three save places are kept." : ""),
-    options: [...Object.entries(STORY.DIFFICULTY).map(([k, [t]]) => [t, () => { state = new State(k); go(); }]), ["Go back", titlePage]] });
+function morePage() {
+  show({ title: "More", text: "What would you like to do? Help and settings are on the buttons at the bottom.", art: "sunrise",
+    options: [["Play a mini game", () => porch(0)], ["Open a story you saved", loadPage], ["Go back", titlePage]] });
+}
+function newPage(sure) {
+  if (store.get("save") && !sure) show({ title: "A New Story", text: "You already have a story under Continue. A new one will replace it. Stories in your three save places are kept.",
+    options: [["Begin a new story anyway", () => newPage(true)], ["Go back, and keep my story", titlePage]] });
+  else show({ title: "A New Story", text: "How hard should the battles be?", options: Object.entries(STORY.DIFFICULTY).map(([k, [t]]) => [t, () => { state = new State(k); go(); }]) });
+}
+
+// ----------------------------------------------------------- mini games
+const isWeave = k => STORY.GAMES[k].type === "weave";
+// every mini game, 2 at a time, and a button for the next ones
+function porch(p) {
+  const keys = Object.keys(STORY.GAMES), n = Math.ceil(keys.length / 2), on = q => keys.slice(q * 2, q * 2 + 2), nxt = (p + 1) % n, name = k => STORY.GAMES[k].name;
+  show({ title: "Mini Games", text: `Page ${p + 1} of ${n}. Play as often as you like. Your phone's Back button goes to the title page.`, art: "home",
+    options: [...on(p).map(k => [name(k), () => miniIntro(k, p)]), [(nxt ? "More: " : "Back to the first games: ") + on(nxt).map(name).join(" and "), () => porch(nxt)]] });
+}
+function miniIntro(k, p) {
+  const a = Object.values(STORY.SCENES).find(sc => sc.game === k).art, w = isWeave(k);
+  show({ title: STORY.GAMES[k].name, text: STORY.GAMES[k].how + againTip(k), art: a, options: [[w ? "Begin" : "Play", () => miniStart(k, false, a, p)],
+    [w ? "Choose for me, and let me hear it" : "Play a shorter, easier game", () => miniStart(k, w ? null : true, a, p)], ["Go back to the mini games", () => porch(p)]] });
+}
+// short: an easier game; null: the game chooses every piece by itself.
+// p: the page of the mini game list; null: a part of the story; -1: again, for fun, in the story
+function miniStart(key, short, a, p = null) {
+  mini = new MiniGame(key, !!short); Object.assign(mini, { art: a, page: p, how: short });
+  if (short === null) { while (!mini.over) mini.pick(roll(0, 2)); miniEnd(""); } else miniTurn("");
+}
+function miniTurn(before) {
+  const m = mini, where = ["quiz", "cue", "weave"].includes(m.type) ? `${m.at + 1} of ${m.total}. ` : "";
+  show({ title: m.spec.name, text: after(before, where + m.text), art: m.art, mc: 3, wait: m.sounds.length ? 700 + 650 * m.sounds.length : 450, options: m.options.map((o, i) => [o, () => miniPick(i)]) });
+  turnSounds(450);
+}
+// the sounds of this turn, one after another
+function turnSounds(from) { const now = spoken; mini.sounds.forEach((s, i) => setTimeout(() => { if (now === spoken) play(s); }, from + 650 * i)); }
+const againTip = k => isWeave(k) ? "" : " Press Repeat to hear the sounds again.";
+function miniPick(i) { const [say, sound] = mini.pick(i); play(sound); if (mini.over) miniEnd(say); else miniTurn(say); }
+function miniEnd(before) {
+  const m = mini, w = m.type === "weave"; mini = null;
+  let text = after(w ? "" : before, m.result());
+  const again = () => miniStart(m.key, m.how, m.art, m.page === null ? -1 : m.page);
+  if (m.page === null) { const r = state.finishGame(m); if (r) text += "\n\n" + r; saved = state.dumps(); save(); }
+  else if (m.page === -1 && w) { state.words[m.spec.word] = m.story(); saved = state.dumps(); save(); }   // the story remembers the newest one
+  show({ title: m.spec.name, text, art: m.art, sound: m.perfect ? "victory" : "right", options: m.page === null || m.page === -1
+    ? [["Go on with the story", () => go()], [w ? "Make a different one" : "Play it again, just for fun", again]]
+    : [["Play it again", again], ["Go back to the mini games", () => porch(m.page)], ["Go to the title page", titlePage]] });
 }
 function loadGame() { openStory("save", store.get("save")); }
 function openStory(key, text) {
@@ -157,7 +204,7 @@ function slotText(k) {
 }
 function savePage() {
   if (!state) { sidePage("Save Your Story", "There is no story to save yet. Begin or continue a story first."); return; }
-  sidePage("Save Your Story", "Choose a place to save. The game also saves by itself after every scene." + (battle ? " You are in a battle, so this will save from the start of the battle." : ""), [],
+  sidePage("Save Your Story", "Choose a place to save. The game also saves by itself after every scene." + (battle ? " You are in a battle, so this will save from the start of the battle." : mini ? " You are in a mini game, so this will save from the start of the mini game." : ""), [],
     SLOTS.map((k, i) => [`Save place ${i + 1}: ${slotText(k)}`, () => saveSlot(i)]));
 }
 function saveSlot(i, sure) {
@@ -170,6 +217,7 @@ function saveSlot(i, sure) {
   else sidePage("Not Saved", "Your story could not be saved. The phone's storage may be full.");
 }
 function loadPage() {
+  if (!SLOTS.some(k => store.get(k))) { show({ title: "Open a Saved Story", text: "You have not saved a story in one of the three places yet. Press Save while you play to save one.", options: [["Go to the title page", titlePage]] }); return; }
   show({ title: "Open a Saved Story", text: "Which story would you like to open? It will become the story under Continue.",
     options: [...SLOTS.map((k, i) => [k, i]).filter(([k]) => store.get(k)).map(([k, i]) => [`Place ${i + 1}: ${slotText(k)}`, () => openStory(k, (readSlot(k) || {}).story)]), ["Go back", titlePage]] });
 }
@@ -179,18 +227,22 @@ const after = (before, text) => (before ? before + "\n\n" : "") + text;
 function go(before = "", newTries = 0) {
   const sc = STORY.SCENES[state.node];
   saved = state.dumps(); save();
-  battle = cave = null;
+  battle = mini = null;
   const text = state.enter();
   if (sc.kind === "battle") {
     beforeBattle = saved; tries = newTries;
     battle = new Battle(state, sc.foe, sc.party, tries);
     const f = STORY.FOES[sc.foe];
     battlePage(after(before, `${sc.text} You face ${f.name}, ${f.about}`), sc.sound);
-  } else if (sc.kind === "cave") { cave = new Cave(sc.steps); cavePage(before); }
-  else {
-    const [answers, ways] = state.menu();
-    show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music, mc: sc.ending ? 0 : answers.length + ways.length,
-      options: sc.ending ? [["Go to the title page", titlePage]] : [...answers, ...ways].map(([i, c]) => [c.label, () => go(state.choose(i))]) });
+  } else if (sc.kind === "game") {
+    const spec = STORY.GAMES[sc.game], w = isWeave(sc.game);
+    show({ title: "Mini Game: " + sc.title, text: after(before, text) + "\n\nHow to play: " + spec.how + againTip(sc.game), art: sc.art, sound: sc.sound, mc: 3, options: [
+      [w ? "Begin" : "Play", () => miniStart(sc.game, false, sc.art)], [w ? "Choose for me, and let me hear it" : "Play a shorter, easier game", () => miniStart(sc.game, w ? null : true, sc.art)],
+      [sc.skip, () => { state.skipGame(); go(); }]] });
+  } else {
+    const list = state.menu();
+    show({ title: sc.title, text: after(before, text), art: sc.art, sound: sc.sound, music: sc.music, mc: sc.ending ? 0 : list.length,
+      options: sc.ending ? [["Go to the title page", titlePage]] : list.map(([i, c]) => [state.fill(c.label), () => go(state.choose(i))]) });
   }
 }
 // One turn of a battle: never more than 3 choices. More opens the next page.
@@ -204,7 +256,7 @@ function act(a) {
   results.filter(r => r[1]).forEach((r, i) => play(r[1], i * .35));
   if (b.result === "won" || b.result === "peace") {
     const reward = b.finish();
-    state.node = STORY.SCENES[state.node].win; saved = state.dumps(); save(); battle = null;
+    state.move(STORY.SCENES[state.node].win); saved = state.dumps(); save(); battle = null;
     show({ title: b.result === "peace" ? "Peace!" : "Victory!", text: `${text}\n\n${reward}`, options: [["Go on", () => go()]], sound: "victory" });
   } else if (b.result === "lost") {
     battle = null;
@@ -212,21 +264,6 @@ function act(a) {
       options: [["Rise, and try again", () => { state = State.loads(beforeBattle); state.heal(999); state.addGrace(99); go("By the grace of God, you rise.", tries + 1); }], ["Go to the title page", titlePage]], sound: "pray" });
   } else battlePage(text);
 }
-function cavePage(before) {
-  show({ title: "The Maze in the Dark", text: after(before, `${cave.text}\n\nTurns left to find: ${cave.left}. Which way?`), art: "mine", sound: "water-" + cave.way,
-    options: [["Go left", () => caveGo("left")], ["Go straight ahead", () => caveGo("ahead")], ["Go right", () => caveGo("right")]] });
-}
-function caveGo(way) {
-  const ok = cave.go(way);
-  if (!cave.left) { state.node = STORY.SCENES.cave.win; go("The water is at your feet. You have found the way!"); }
-  else if (ok) { play("right"); cavePage("Yes! The water is louder here."); }
-  else {
-    play("wrong");
-    for (const h in state.hp) state.hp[h] = Math.max(1, state.hp[h] - 1);
-    cavePage("Your cane finds a wall. You bump your elbows, and turn back.");
-  }
-}
-
 // ----------------------------------------------------------- side pages
 function statusPage() { sidePage("Status", state ? (battle ? battle.status() + "\n\n" : "") + state.status() : "Your story has not begun yet."); }
 function journalPage() { sidePage("Your Journal", state && state.journal.length ? state.journal.join("\n\n") : "Nothing has happened yet."); }
