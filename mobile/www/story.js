@@ -631,7 +631,7 @@ const STORY = {
    "choices": [
     {
      "label": "Buy a bandage for 2 dollars",
-     "to": "c2",
+     "to": "g_match",
      "say": "\"I hope you never need it,\" he says.",
      "cost": 2,
      "item": "bandage",
@@ -639,7 +639,7 @@ const STORY = {
     },
     {
      "label": "Buy a honey cake for 3 dollars, to share",
-     "to": "c2",
+     "to": "g_match",
      "say": "It is still warm.",
      "cost": 3,
      "item": "cake",
@@ -647,7 +647,7 @@ const STORY = {
     },
     {
      "label": "Ask him to pray for you",
-     "to": "c2",
+     "to": "g_match",
      "say": "\"Every night already,\" says Mister Ortega. He tucks a hymn page into your bag, and he will not take a penny for it.",
      "item": "hymn",
      "faith": 1
@@ -656,6 +656,18 @@ const STORY = {
    "sound": "door",
    "extra": [],
    "flag": "v_store1"
+  },
+  "g_match": {
+   "kind": "game",
+   "title": "Memory Match",
+   "art": "town",
+   "text": "On the counter is a set of cards with raised pictures. \"I made them for my niece,\" says Mister Ortega. \"Three cards at a time. Would you try them?\"",
+   "game": "match",
+   "win": "c2",
+   "gain": "wisdom",
+   "item": "bandage",
+   "skip": "Thank him, and go on",
+   "sound": "page"
   },
   "supper": {
    "kind": "story",
@@ -778,19 +790,19 @@ const STORY = {
    "choices": [
     {
      "label": "\"Were you frightened?\"",
-     "to": "c3",
+     "to": "g_fill",
      "say": "\"Only when I couldn't hear your voice,\" he says.",
      "love": 2
     },
     {
      "label": "\"We make a good pair, you and I.\"",
-     "to": "c3",
+     "to": "g_fill",
      "say": "\"Like boots,\" says James, and then groans at himself. She laughs all the way home.",
      "courage": 2
     },
     {
      "label": "Say good night, and take the long way home",
-     "to": "c3",
+     "to": "g_fill",
      "say": "Neither of them mentions that the boarding house is just across the street. They walk around the whole town, twice.",
      "wisdom": 1,
      "love": 1
@@ -799,6 +811,18 @@ const STORY = {
    "sound": "crickets",
    "extra": [],
    "heal": 10
+  },
+  "g_fill": {
+   "kind": "game",
+   "title": "Fill in the Blank",
+   "art": "chapel",
+   "text": "On Sunday morning, it turns out that mice have been at the old hymn books and the chapel's reading cards. Every page has a hole in it, just where a word should be.",
+   "game": "fill",
+   "win": "c3",
+   "gain": "faith",
+   "item": "hymn",
+   "skip": "Sing it from memory, and go on",
+   "sound": "page"
   },
   "c3": {
    "kind": "story",
@@ -1327,13 +1351,13 @@ const STORY = {
    "choices": [
     {
      "label": "Let him give you the wooden horse",
-     "to": "c5",
+     "to": "g_cross",
      "say": "\"He kept it because he loved me,\" says James. \"So I am giving it to you.\" It is the nearest he can get to saying it. It is quite near enough.",
      "love": 3
     },
     {
      "label": "\"Keep it, James. For your own little boy, some day.\"",
-     "to": "c5",
+     "to": "g_cross",
      "say": "There is a silence. \"Some day,\" James agrees, and it sounds like a prayer.",
      "faith": 2,
      "love": 1,
@@ -1341,7 +1365,7 @@ const STORY = {
     },
     {
      "label": "\"First we save the town. Then you may give me anything you like.\"",
-     "to": "c5",
+     "to": "g_cross",
      "say": "\"Yes, ma'am,\" says James, and he begins to walk faster.",
      "courage": 3
     }
@@ -1349,6 +1373,18 @@ const STORY = {
    "sound": "birds",
    "extra": [],
    "heal": 15
+  },
+  "g_cross": {
+   "kind": "game",
+   "title": "Crossword",
+   "art": "sunrise",
+   "text": "It is a long walk home. \"I know how to make the miles shorter,\" says Abigail. \"I have a word puzzle. Every answer hides a letter of a secret word.\"",
+   "game": "cross",
+   "win": "c5",
+   "gain": "courage",
+   "item": "bandage",
+   "skip": "Walk along quietly, and go on",
+   "sound": "steps"
   },
   "c5": {
    "kind": "story",
@@ -1587,7 +1623,7 @@ const STORY = {
    "choices": [
     {
      "label": "A wide porch with a swing",
-     "to": "g_vows",
+     "to": "g_trivia",
      "say": "\"For the evenings,\" says Sara. \"All of them.\"",
      "love": 2,
      "word": [
@@ -1597,7 +1633,7 @@ const STORY = {
     },
     {
      "label": "A garden of mint and lavender",
-     "to": "g_vows",
+     "to": "g_trivia",
      "say": "\"So that we can smell our way home,\" says James.",
      "wisdom": 2,
      "word": [
@@ -1607,7 +1643,7 @@ const STORY = {
     },
     {
      "label": "A long table with too many chairs",
-     "to": "g_vows",
+     "to": "g_trivia",
      "say": "\"We won't fill them,\" says James. \"We will,\" says Sara.",
      "faith": 2,
      "word": [
@@ -1618,6 +1654,18 @@ const STORY = {
    ],
    "sound": "steps",
    "extra": []
+  },
+  "g_trivia": {
+   "kind": "game",
+   "title": "Trivia",
+   "art": "home",
+   "text": "All day long the hammers bang. To pass the time, the builders shout questions to each other across the roof.",
+   "game": "trivia",
+   "win": "g_vows",
+   "gain": "courage",
+   "item": "cake",
+   "skip": "Just listen to the hammers, and go on",
+   "sound": "steps"
   },
   "g_vows": {
    "kind": "game",
@@ -1759,20 +1807,20 @@ const STORY = {
    "choices": [
     {
      "label": "To listen",
-     "to": "pet",
+     "to": "g_hunt",
      "say": "They learn birds by their songs, and people by their hearts.",
      "wisdom": 3
     },
     {
      "label": "To be kind, and brave",
-     "to": "pet",
+     "to": "g_hunt",
      "say": "When Tanya is seven, she stops a bully with one look. Little James shares his lunch with him.",
      "courage": 2,
      "love": 2
     },
     {
      "label": "To pray",
-     "to": "pet",
+     "to": "g_hunt",
      "say": "Every night there are four voices, and the smallest one always blesses the mule.",
      "faith": 3
     }
@@ -1785,6 +1833,18 @@ const STORY = {
     ]
    ],
    "flag": "james3"
+  },
+  "g_hunt": {
+   "kind": "game",
+   "title": "Word Hunt",
+   "art": "home",
+   "text": "Tanya is learning her letters. She lays wooden ones in a row on the kitchen floor, and hides a word in the middle. \"Find it with your fingers, Papa!\" she says.",
+   "game": "hunt",
+   "win": "pet",
+   "gain": "wisdom",
+   "item": "hymn",
+   "skip": "Let little James find it, and go on",
+   "sound": null
   },
   "pet": {
    "kind": "story",
@@ -2014,6 +2074,832 @@ const STORY = {
   }
  },
  "GAMES": {
+  "match": {
+   "type": "match",
+   "name": "Memory Match",
+   "n": 6,
+   "unit": "pairs",
+   "how": "Three cards lie face down, and you hear what is on each one. Remember them! Then find the twin of the card in your hand. Each time you find a pair, a new card is laid in its place.",
+   "yes": [
+    "A pair!",
+    "\"What a memory!\" says Mister Ortega.",
+    "Snap! They match."
+   ],
+   "no": "Not that one.",
+   "cards": [
+    [
+     "a bell",
+     "bell"
+    ],
+    [
+     "a horse",
+     "hooves"
+    ],
+    [
+     "a baby",
+     "baby"
+    ],
+    [
+     "a clock",
+     "tick"
+    ],
+    [
+     "a bird",
+     "birds"
+    ],
+    [
+     "a fiddle",
+     "fiddle"
+    ],
+    [
+     "a storm",
+     "thunder"
+    ],
+    [
+     "a creek",
+     "water"
+    ],
+    [
+     "a campfire",
+     "fire"
+    ],
+    [
+     "a lamb",
+     "lamb-ahead"
+    ],
+    [
+     "a cricket",
+     "crickets"
+    ],
+    [
+     "a fish",
+     "splash"
+    ]
+   ]
+  },
+  "fill": {
+   "type": "quiz",
+   "name": "Fill in the Blank",
+   "n": 6,
+   "unit": "blanks",
+   "how": "Each line of a hymn or a Bible verse has one word missing. Choose the word that belongs in the blank.",
+   "yes": [
+    "Yes! The line is whole again.",
+    "That is the word.",
+    "You can almost hear the choir."
+   ],
+   "no": "Not quite.",
+   "rounds": [
+    [
+     "\"Amazing grace! how sweet the... blank.\"",
+     [
+      "Sound",
+      "Honey",
+      "Morning"
+     ],
+     null
+    ],
+    [
+     "\"I once was... blank... but now am found.\"",
+     [
+      "Lost",
+      "Late",
+      "Tired"
+     ],
+     null
+    ],
+    [
+     "\"This is my story, this is my... blank.\"",
+     [
+      "Song",
+      "Supper",
+      "House"
+     ],
+     null
+    ],
+    [
+     "\"Rock of Ages... blank... for me.\"",
+     [
+      "Cleft",
+      "Roll",
+      "Wait"
+     ],
+     null
+    ],
+    [
+     "\"What a friend we have in... blank.\"",
+     [
+      "Jesus",
+      "Gideon",
+      "Town"
+     ],
+     null
+    ],
+    [
+     "\"Abide with me; fast falls the... blank.\"",
+     [
+      "Eventide",
+      "Rain",
+      "Curtain"
+     ],
+     null
+    ],
+    [
+     "\"Holy, holy, holy! Lord God... blank.\"",
+     [
+      "Almighty",
+      "Tomorrow",
+      "Together"
+     ],
+     null
+    ],
+    [
+     "\"A soft answer turneth away... blank.\"",
+     [
+      "Wrath",
+      "Visitors",
+      "Sheep"
+     ],
+     null
+    ],
+    [
+     "\"And God said, Let there be... blank.\"",
+     [
+      "Light",
+      "Bread",
+      "Quiet"
+     ],
+     null
+    ],
+    [
+     "\"For God so loved the... blank.\"",
+     [
+      "World",
+      "Mountains",
+      "Sabbath"
+     ],
+     null
+    ],
+    [
+     "\"Blessed are the... blank... for they shall be called the children of God.\"",
+     [
+      "Peacemakers",
+      "Shoemakers",
+      "Early risers"
+     ],
+     null
+    ],
+    [
+     "\"The heavens declare the... blank... of God.\"",
+     [
+      "Glory",
+      "Weather",
+      "Distance"
+     ],
+     null
+    ]
+   ]
+  },
+  "cross": {
+   "type": "cross",
+   "name": "Crossword",
+   "unit": "answers",
+   "how": "Answer each crossword clue. Every answer gives you one letter for the final word. The letters come in mixed up order. At the end, use your letters and one last clue to find the final answer.",
+   "yes": [
+    "It fits!",
+    "Right across the squares.",
+    "That's the word."
+   ],
+   "no": "That one does not fit.",
+   "puzzles": [
+    {
+     "final": "Grace",
+     "clue": "It is a gift from God that nobody can earn, and it is in the name of a song.",
+     "wrong": [
+      "Peace",
+      "Honey"
+     ],
+     "rows": [
+      [
+       "Beans and flowers grow here.",
+       [
+        "Garden",
+        "Kettle",
+        "Pillow"
+       ],
+       1
+      ],
+      [
+       "It runs all the way to the sea.",
+       [
+        "River",
+        "Table",
+        "Spoon"
+       ],
+       1
+      ],
+      [
+       "The day before Sunday.",
+       [
+        "Saturday",
+        "Thursday",
+        "Birthday"
+       ],
+       2
+      ],
+      [
+       "It is made of wax, and it gives light.",
+       [
+        "Candle",
+        "Basket",
+        "Button"
+       ],
+       1
+      ],
+      [
+       "Bees make it.",
+       [
+        "Honey",
+        "Bread",
+        "Cloth"
+       ],
+       4
+      ]
+     ]
+    },
+    {
+     "final": "Faith",
+     "clue": "We walk by it, and not by sight.",
+     "wrong": [
+      "Trail",
+      "Music"
+     ],
+     "rows": [
+      [
+       "It crackles in the stove.",
+       [
+        "Fire",
+        "Snow",
+        "Milk"
+       ],
+       1
+      ],
+      [
+       "Gideon the mule loves to eat them.",
+       [
+        "Oats",
+        "Hats",
+        "Keys"
+       ],
+       2
+      ],
+      [
+       "It hangs from the roof in winter, cold and sharp.",
+       [
+        "Icicle",
+        "Ladder",
+        "Violin"
+       ],
+       1
+      ],
+      [
+       "A train runs on it.",
+       [
+        "Track",
+        "Bread",
+        "Cloud"
+       ],
+       1
+      ],
+      [
+       "James turns it around in his hands when he is nervous.",
+       [
+        "Hat",
+        "Cow",
+        "Pie"
+       ],
+       1
+      ]
+     ]
+    },
+    {
+     "final": "Light",
+     "clue": "God made it on the very first day.",
+     "wrong": [
+      "Birds",
+      "Fruit"
+     ],
+     "rows": [
+      [
+       "A baby sheep.",
+       [
+        "Lamb",
+        "Calf",
+        "Duck"
+       ],
+       1
+      ],
+      [
+       "A pen needs it.",
+       [
+        "Ink",
+        "Jam",
+        "Oil"
+       ],
+       1
+      ],
+      [
+       "You cross a river on it.",
+       [
+        "Bridge",
+        "Pillow",
+        "Carrot"
+       ],
+       5
+      ],
+      [
+       "It neighs, and it pulls the coach.",
+       [
+        "Horse",
+        "Goose",
+        "Mouse"
+       ],
+       1
+      ],
+      [
+       "You wear it on your foot.",
+       [
+        "Boot",
+        "Comb",
+        "Belt"
+       ],
+       4
+      ]
+     ]
+    },
+    {
+     "final": "Bread",
+     "clue": "Abigail bakes it with rosemary.",
+     "wrong": [
+      "Cakes",
+      "Stews"
+     ],
+     "rows": [
+      [
+       "It rings in the steeple.",
+       [
+        "Bell",
+        "Bird",
+        "Drum"
+       ],
+       1
+      ],
+      [
+       "James can tie a good loop in it.",
+       [
+        "Rope",
+        "Nail",
+        "Wood"
+       ],
+       1
+      ],
+      [
+       "It buzzes from flower to flower.",
+       [
+        "Bee",
+        "Cat",
+        "Owl"
+       ],
+       2
+      ],
+      [
+       "A red fruit that keeps well all winter.",
+       [
+        "Apple",
+        "Peach",
+        "Melon"
+       ],
+       1
+      ],
+      [
+       "You sit on it when you ride a horse.",
+       [
+        "Saddle",
+        "Bucket",
+        "Mitten"
+       ],
+       3
+      ]
+     ]
+    },
+    {
+     "final": "Hope",
+     "short": true,
+     "clue": "It stands between faith and charity.",
+     "wrong": [
+      "Gold",
+      "Rain"
+     ],
+     "rows": [
+      [
+       "It has five fingers.",
+       [
+        "Hand",
+        "Foot",
+        "Nose"
+       ],
+       1
+      ],
+      [
+       "It is full of pages.",
+       [
+        "Book",
+        "Lamp",
+        "Door"
+       ],
+       2
+      ],
+      [
+       "A sweet thing with a crust.",
+       [
+        "Pie",
+        "Egg",
+        "Tea"
+       ],
+       1
+      ],
+      [
+       "A bird builds it.",
+       [
+        "Nest",
+        "Barn",
+        "Boat"
+       ],
+       2
+      ]
+     ]
+    },
+    {
+     "final": "Love",
+     "short": true,
+     "clue": "It is patient and kind, and it is the greatest of all.",
+     "wrong": [
+      "Time",
+      "Luck"
+     ],
+     "rows": [
+      [
+       "It falls from a tree in autumn.",
+       [
+        "Leaf",
+        "Snow",
+        "Bell"
+       ],
+       1
+      ],
+      [
+       "You button it up when it is cold.",
+       [
+        "Coat",
+        "Boat",
+        "Ring"
+       ],
+       2
+      ],
+      [
+       "Fish swim in it, and it flows.",
+       [
+        "River",
+        "Attic",
+        "Stove"
+       ],
+       3
+      ],
+      [
+       "A hen lays it.",
+       [
+        "Egg",
+        "Pea",
+        "Nut"
+       ],
+       1
+      ]
+     ]
+    },
+    {
+     "final": "Home",
+     "short": true,
+     "clue": "It is the best place at the end of a long road.",
+     "wrong": [
+      "Mine",
+      "Jail"
+     ],
+     "rows": [
+      [
+       "It drives in the nails.",
+       [
+        "Hammer",
+        "Needle",
+        "Pencil"
+       ],
+       1
+      ],
+      [
+       "You knock on it.",
+       [
+        "Door",
+        "Soup",
+        "Rose"
+       ],
+       2
+      ],
+      [
+       "Gideon is one.",
+       [
+        "Mule",
+        "Frog",
+        "Lamb"
+       ],
+       1
+      ],
+      [
+       "It has roots and branches.",
+       [
+        "Tree",
+        "Hill",
+        "Barn"
+       ],
+       3
+      ]
+     ]
+    },
+    {
+     "final": "Song",
+     "short": true,
+     "clue": "Sara and James share one, and their voices meet in the middle.",
+     "wrong": [
+      "Coat",
+      "Boat"
+     ],
+     "rows": [
+      [
+       "It twinkles in the night sky.",
+       [
+        "Star",
+        "Frog",
+        "Leaf"
+       ],
+       1
+      ],
+      [
+       "You eat it hot, with a spoon.",
+       [
+        "Soup",
+        "Nail",
+        "Hats"
+       ],
+       2
+      ],
+      [
+       "It is round, and it lights the night.",
+       [
+        "Moon",
+        "Cave",
+        "Well"
+       ],
+       4
+      ],
+      [
+       "It croaks, and it jumps.",
+       [
+        "Frog",
+        "Lamb",
+        "Wren"
+       ],
+       4
+      ]
+     ]
+    }
+   ]
+  },
+  "trivia": {
+   "type": "quiz",
+   "name": "Trivia",
+   "n": 6,
+   "unit": "questions",
+   "how": "Answer questions about the Bible and the old days.",
+   "yes": [
+    "Right!",
+    "Hammers bang on the boards. That means yes!",
+    "\"How did you know that?\""
+   ],
+   "no": "Good try.",
+   "rounds": [
+    [
+     "Who built an ark, and filled it with animals?",
+     [
+      "Noah",
+      "Moses",
+      "Peter"
+     ],
+     null
+    ],
+    [
+     "Who had a coat of many colors?",
+     [
+      "Joseph",
+      "Samuel",
+      "Paul"
+     ],
+     null
+    ],
+    [
+     "How many smooth stones did David choose from the brook?",
+     [
+      "Five",
+      "Twelve",
+      "One"
+     ],
+     null
+    ],
+    [
+     "Who was swallowed by a great fish?",
+     [
+      "Jonah",
+      "Daniel",
+      "Adam"
+     ],
+     null
+    ],
+    [
+     "What is the first book of the Bible?",
+     [
+      "Genesis",
+      "Psalms",
+      "Matthew"
+     ],
+     null
+    ],
+    [
+     "The walls of which city fell down flat?",
+     [
+      "Jericho",
+      "Bethlehem",
+      "Nineveh"
+     ],
+     null
+    ],
+    [
+     "Who was thrown into a den of lions?",
+     [
+      "Daniel",
+      "Joshua",
+      "Luke"
+     ],
+     null
+    ],
+    [
+     "In what town was Jesus born?",
+     [
+      "Bethlehem",
+      "Rome",
+      "Jericho"
+     ],
+     null
+    ],
+    [
+     "Who invented the raised dots that blind people read?",
+     [
+      "Louis Braille",
+      "George Washington",
+      "Johnny Appleseed"
+     ],
+     null
+    ],
+    [
+     "Which blind woman wrote the words of \"Blessed Assurance\"?",
+     [
+      "Fanny Crosby",
+      "Betsy Ross",
+      "Clara Barton"
+     ],
+     null
+    ],
+    [
+     "What joined the east and the west of America in 1869?",
+     [
+      "The railroad",
+      "A very long rope",
+      "The telephone"
+     ],
+     null
+    ],
+    [
+     "What did the riders of the Pony Express carry?",
+     [
+      "The mail",
+      "Milk",
+      "Passengers"
+     ],
+     null
+    ]
+   ]
+  },
+  "hunt": {
+   "type": "hunt",
+   "name": "Word Hunt",
+   "n": 5,
+   "unit": "words",
+   "how": "A word is hiding in a row of letters. Listen to the letters, and choose the word that is there, spelled in order. If you miss it, somebody gives you a clue, and you may try again.",
+   "yes": [
+    "Found it!",
+    "\"There it is!\" shouts Tanya.",
+    "You caught it!"
+   ],
+   "no": "That word is not in there.",
+   "rounds": [
+    [
+     "LAMB",
+     [
+      "LAMP",
+      "LIMB"
+     ],
+     "Tanya says, \"It is soft, and it says maa.\""
+    ],
+    [
+     "BELL",
+     [
+      "BALL",
+      "BELT"
+     ],
+     "Sara says, \"We hung one at the gate.\""
+    ],
+    [
+     "SONG",
+     [
+      "SING",
+      "LONG"
+     ],
+     "James says, \"Your mother and I have one of our own.\""
+    ],
+    [
+     "BREAD",
+     [
+      "BEARD",
+      "BROAD"
+     ],
+     "Abigail says, \"I put rosemary in mine.\""
+    ],
+    [
+     "MULE",
+     [
+      "MILE",
+      "MOLE"
+     ],
+     "Molly says, \"Gideon is a very old one.\""
+    ],
+    [
+     "CANE",
+     [
+      "CAVE",
+      "CAKE"
+     ],
+     "Sara says, \"It goes tap, tap, tap in front of me.\""
+    ],
+    [
+     "STAR",
+     [
+      "STIR",
+      "SCAR"
+     ],
+     "James says, \"It shines at night, high up.\""
+    ],
+    [
+     "HEART",
+     [
+      "EARTH",
+      "HEARD"
+     ],
+     "Abigail says, \"It goes thump, and it is where love lives.\""
+    ],
+    [
+     "CREEK",
+     [
+      "CHEEK",
+      "CREAK"
+     ],
+     "Molly says, \"It is in the name of our town.\""
+    ],
+    [
+     "PRAY",
+     [
+      "PLAY",
+      "TRAY"
+     ],
+     "James says, \"We do it every night, all four of us.\""
+    ]
+   ]
+  },
   "ears": {
    "type": "quiz",
    "name": "Molly's Guessing Game",
@@ -2853,9 +3739,9 @@ const STORY = {
   "store2b": "c4"
  },
  "USUAL": {
-  "faith": 30,
-  "courage": 31,
-  "wisdom": 26,
+  "faith": 31,
+  "courage": 33,
+  "wisdom": 28,
   "love": 48
  },
  "FOES": {

@@ -8,7 +8,7 @@ Every part of the story asks you a question, with 3 choices. With TalkBack, swip
 
 The story remembers you. A carving, a song, a favorite place, a promise: the things you choose come back later, and in your ending.
 
-Mini games: there are 16 along the way, and you can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
+Mini games: there are 21 along the way, with memory match, trivia, word hunt, a crossword and fill in the blank too. You can play them all by ear. Before each one you can play it, play a shorter and easier one, or go on with the story. You can't lose a mini game. After a mini game you can play it again for fun. To play any of them at any time, choose More on the title page, and then Mini games.
 
 The buttons at the bottom of every page save your story in one of three places, repeat the page, tell you your status, open your journal, describe the picture, and open this help and the settings. Each new picture is also described after the story. You can turn that off in settings. Your phone's Back button goes back.
 
@@ -162,13 +162,14 @@ function miniStart(key, short, a, p = null) {
   if (short === null) { while (!mini.over) mini.pick(roll(0, 2)); miniEnd(""); } else miniTurn("");
 }
 function miniTurn(before) {
-  const m = mini, where = ["quiz", "cue", "weave"].includes(m.type) ? `${m.at + 1} of ${m.total}. ` : "";
+  const m = mini, where = !["tune", "seek", "maze"].includes(m.type) ? `${m.at + 1} of ${m.total}. ` : "";
   show({ title: m.spec.name, text: after(before, where + m.text), art: m.art, mc: 3, wait: m.sounds.length ? 700 + 650 * m.sounds.length : 450, options: m.options.map((o, i) => [o, () => miniPick(i)]) });
   turnSounds(450);
 }
 // the sounds of this turn, one after another
 function turnSounds(from) { const now = spoken; mini.sounds.forEach((s, i) => setTimeout(() => { if (now === spoken) play(s); }, from + 650 * i)); }
-const againTip = k => isWeave(k) ? "" : " Press Repeat to hear the sounds again.";
+const hasSounds = g => ["cue", "tune", "seek", "maze", "match"].includes(g.type) || (g.type === "quiz" && g.rounds.some(r => r[2]));
+const againTip = k => !hasSounds(STORY.GAMES[k]) ? "" : " Press Repeat to hear the sounds again.";
 function miniPick(i) { const [say, sound] = mini.pick(i); play(sound); if (mini.over) miniEnd(say); else miniTurn(say); }
 function miniEnd(before) {
   const m = mini, w = m.type === "weave"; mini = null;

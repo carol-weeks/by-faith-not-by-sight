@@ -35,7 +35,7 @@ def reach(b, action):
 
 def best(g):
     """What a player who listens well would do. Uses only what the game tells the player."""
-    if g.type in ("quiz", "cue"):
+    if g.type in ("quiz", "cue", "hunt", "cross", "match"):
         return g.right
     if g.type == "tune":
         return g.seq[g.pos]
@@ -112,7 +112,34 @@ def play(rng, style, diff, heart=None):
     raise AssertionError("never finished")
 
 
+def check_words():
+    """The crosswords really spell their final word, and wrong answers fit the squares too."""
+    for p in GAMES["cross"]["puzzles"]:
+        got = [a[0][k - 1].upper() for _c, a, k in p["rows"]]
+        assert sorted(got) == sorted(p["final"].upper()), (p["final"], got)
+        for answers in [a for _c, a, _k in p["rows"]] + [[p["final"], *p["wrong"]]]:
+            assert len({len(a) for a in answers}) == 1 and len(set(answers)) == 3, answers
+        assert all(sorted(w.upper()) != sorted(got) for w in p["wrong"])
+    for word, wrong, clue in GAMES["hunt"]["rounds"]:
+        assert not any(w in word for w in wrong) and len({word, *wrong}) == 3 and word.lower() not in clue.lower(), word
+    for i in range(300):
+        g = MiniGame("hunt", i % 2 == 0, random.Random(i))
+        while not g.over:
+            row = g.row.replace(", ", "")
+            assert [o.upper() in row for o in g.options].count(True) == 1 and g.options[g.right].upper() in row
+            g.pick(g.right)
+        # memory match can be played from what was said, without looking at the answer
+        g, known = MiniGame("match", i % 2 == 0, random.Random(i)), {}
+        while not g.over:
+            known.update(re.findall(r"[Cc]ard (\d) is (an? \w+)", g.text))
+            held = re.search(r"In your hand is (an? \w+)", g.text)[1]
+            assert len(set(known.values())) == 3
+            g.pick(next(int(k) - 1 for k, v in known.items() if v == held))
+        assert g.perfect
+
+
 def main():
+    check_words()
     for key in GAMES:
         for i in range(60):
             for how in ("good", "random"):

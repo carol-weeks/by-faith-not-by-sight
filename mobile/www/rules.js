@@ -251,6 +251,11 @@ class MiniGame {
       let pick = mixUp(sp.rounds.map((_, i) => i)).slice(0, n);
       if (sp.ordered) pick.sort((a, b) => a - b);
       this.rounds = pick.map(i => sp.rounds[i]); this.total = n;
+    } else if (this.type === "hunt") { this.rounds = mixUp([...sp.rounds]).slice(0, short ? 3 : sp.n); this.total = this.rounds.length; }
+    else if (this.type === "cross") {
+      this.puzzle = oneOf(sp.puzzles.filter(p => !!p.short === short)); this.rounds = mixUp([...this.puzzle.rows]); this.letters = []; this.total = this.rounds.length + 1;
+    } else if (this.type === "match") {
+      this.total = short ? 3 : sp.n; this.deck = mixUp([...sp.cards]).slice(0, 3 + this.total); this.table = [0, 1, 2].map(() => this.deck.pop()); this.fresh = null;
     } else if (this.type === "tune") { this.lengths = short ? [2, 2, 3] : [2, 3, 4]; this.total = 3; }
     else if (this.type === "seek") {
       this.total = 3; this.steps = 0; this.x = oneOf(short ? [-1, 1] : [-2, -1, 1, 2]); this.y = short ? 1 : roll(2, 3);
@@ -264,11 +269,29 @@ class MiniGame {
   turn() {
     const sp = this.spec;
     if (this.type === "quiz") {
-      const [ask, answers, sound] = this.rounds[this.at], order = mixUp([0, 1, 2]);
-      this.right = order.indexOf(0); this.options = order.map(k => answers[k]); this.text = ask; this.sounds = sound ? [sound] : [];
+      const [ask, answers, sound] = this.rounds[this.at];
+      this.mix(answers); this.text = ask; this.sounds = sound ? [sound] : [];
     } else if (this.type === "cue") {
       const [ask, right, sound] = this.rounds[this.at];
       this.right = right; this.options = [...sp.choices]; this.text = ask; this.sounds = sound ? [sound] : [];
+    } else if (this.type === "hunt") {
+      const [word, wrong] = this.rounds[this.at], cap = w => w[0] + w.slice(1).toLowerCase(), fill = () => Array.from({ length: this.short ? 1 : 2 }, () => oneOf([..."BCDFGHJKLMNPQRSTVWXZ"])).join("");
+      let row; do row = fill() + word + fill(); while (wrong.some(w => row.includes(w)) || row.split(word).length !== 2);
+      this.mix([word, ...wrong].map(cap)); this.tries = 0; this.row = [...row].join(", ");
+      this.text = `The letters are: ${this.row}. Which word is hiding there?`;
+    } else if (this.type === "cross") {
+      if (this.at < this.rounds.length) { const [clue, answers] = this.rounds[this.at]; this.text = `${clue} It has ${answers[0].length} letters.`; this.mix(answers); }
+      else {
+        this.text = `Now the final answer! Your letters are ${this.letters.join(", ")}, in mixed up order. The clue is: ${this.puzzle.clue} What is the final word?`;
+        this.mix([this.puzzle.final, ...this.puzzle.wrong]);
+      }
+    } else if (this.type === "match") {
+      this.tries = 0; this.right = oneOf([0, 1, 2].filter(i => i !== this.fresh));   // never the card that was named just now
+      let told;
+      if (this.fresh === null) { told = this.table.map((c, i) => `Card ${i + 1} is ${c[0]}.`).join(" ") + " Remember them!"; this.sounds = this.table.map(c => c[1]); }
+      else { told = `The new card ${this.fresh + 1} is ${this.table[this.fresh][0]}.`; this.sounds = [this.table[this.fresh][1]]; }
+      this.ask = `In your hand is ${this.table[this.right][0]}. Where is its twin?`; this.text = `${told} ${this.ask}`;
+      this.options = ["Card 1", "Card 2", "Card 3"];
     } else if (this.type === "tune") { this.seq = Array.from({ length: this.lengths[this.at] }, () => roll(0, 2)); this.tries = 0; this.hear(); }
     else if (this.type === "seek") this.place();
     else if (this.type === "maze") {
@@ -277,6 +300,8 @@ class MiniGame {
       this.options = ["Go left", "Go straight ahead", "Go right"]; this.sounds = ["water-" + this.way];
     } else { this.text = sp.steps[this.at][0]; this.options = sp.steps[this.at][1].map(p => p[0]); }
   }
+  // put 3 answers in a new order; the first one is right
+  mix(answers) { const order = mixUp([0, 1, 2]); this.right = order.indexOf(0); this.options = order.map(k => answers[k]); }
   hear() {
     const sp = this.spec; this.pos = 0;
     this.text = `Tune ${this.at + 1} of ${this.total}. Listen: ${this.seq.map(n => sp.notes[n].split(" ")[0].toLowerCase()).join(", ")}. Now play it back. Which one is first?`;
@@ -295,6 +320,24 @@ class MiniGame {
       if (i === this.right) { this.score++; say = oneOf(sp.yes); sound = "right"; }
       else { const r = this.options[this.right]; say = `${sp.no} The answer was: ${r}${/[.?!"]$/.test(r) ? "" : "."}`; sound = "wrong"; }
       this.next();
+    } else if (this.type === "hunt") {
+      if (i === this.right) { if (!this.tries) this.score++; say = oneOf(sp.yes); sound = "right"; this.next(); }
+      else {
+        sound = "wrong";
+        if (++this.tries === 1) { say = `${sp.no} Here is a clue. ${this.rounds[this.at][2]}`; this.text = `Once more, the letters are: ${this.row}. Which word is hiding there?`; }
+        else { say = `${sp.no} The word was: ${this.options[this.right]}.`; this.next(); }
+      }
+    } else if (this.type === "cross") {
+      const word = this.options[this.right];
+      if (i === this.right) { this.score++; say = oneOf(sp.yes); sound = "right"; } else { say = `${sp.no} The answer was: ${word}.`; sound = "wrong"; }
+      if (this.at < this.rounds.length) {
+        const k = this.rounds[this.at][2]; this.letters.push(word[k - 1].toUpperCase());
+        say += ` Letter ${k} of ${word} is ${word[k - 1].toUpperCase()}. Your letters so far: ${this.letters.join(", ")}.`;
+      } else say += ` The final word is ${word}!`;
+      this.next();
+    } else if (this.type === "match") {
+      if (i === this.right) { if (!this.tries) this.score++; say = oneOf(sp.yes); sound = "right"; this.fresh = i; this.table[i] = this.deck.pop(); this.next(); }
+      else { this.tries++; say = `${sp.no} Card ${i + 1} is ${this.table[i][0]}. You turn it back.`; sound = "wrong"; this.text = this.ask; this.sounds = []; }
     } else if (this.type === "tune") {
       if (i === this.seq[this.pos]) {
         sound = sp.sounds[i];
